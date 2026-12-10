@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // moved up here
 
-// 1. Friend's screen import
 import 'screens/newborn_care_screen.dart';
-
-// 2. Your dashboard screen import
 import 'dashboard/dashboard_screen.dart';
-
-// 3. Your Login page import (using login_page.dart)
 import 'screens/login_page.dart';
-
-// 4. Your Pregnancy Tracker screen import
 import 'screens/pregnancy_track.dart';
-
-// 5. Your Account & Settings screen import
 import 'screens/account_screen.dart';
 
-void main() {
+final supabase = Supabase.instance.client; // moved up here too
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: 'https://xyphkqcvjbubjfqiwlgx.supabase.co',        // your real project URL
+    publishableKey: 'sb_publishable_c0fNIzCqjG-raUj0l4tfcw_0tE3wZRU'  // your real key
+  );
   runApp(const MyApp());
 }
 
