@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-// Import main.dart to access MainNavigation
+import 'package:supabase_flutter/supabase_flutter.dart';
+// Import main.dart to access supabase and MainNavigation
 import '../main.dart';
 // Import signup_page.dart to navigate to your sign up screen
 import 'signup_page.dart';
@@ -15,15 +16,96 @@ class _LoginScreenState extends State<LoginScreen> {
   String _selectedRole = 'Parent';
   bool _rememberMe = true;
   bool _obscurePassword = true;
-  
-  final _emailController = TextEditingController(text: 'maya@example.com');
-  final _passwordController = TextEditingController(text: 'password123');
+  bool _isLoading = false;
+
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleLogin() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your email and password.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      // 1. Log in with Supabase Auth
+      final AuthResponse response = await supabase.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+
+      final user = response.user;
+      if (user == null || !mounted) return;
+
+      // 2. Check and load the user's matching row from public.profiles
+      final Map<String, dynamic>? profile = await supabase
+          .from('profiles')
+          .select('id, full_name, status')
+          .eq('id', user.id)
+          .maybeSingle();
+
+      if (!mounted) return;
+
+      if (profile == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Logged in, but no profile record was found in the database.'),
+          ),
+        );
+        return;
+      }
+
+      final String displayName = (profile['full_name'] as String?)?.trim().isNotEmpty == true
+          ? profile['full_name'] as String
+          : 'there';
+      final String status = (profile['status'] as String?) ?? 'pregnant';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Welcome back, $displayName ($status)!')),
+      );
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const MainNavigation()),
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Database error: ${e.message}')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unexpected error: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -110,6 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 6),
               TextField(
                 controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   hintText: 'maya@example.com',
                   suffixIcon: const Icon(Icons.mail_outline, color: Colors.grey),
@@ -207,7 +290,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Log in Button -> NAVIGATES TO DASHBOARD/MAIN NAVIGATION
+              // Log in Button
               SizedBox(
                 width: double.infinity,
                 height: 50,
@@ -220,17 +303,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     elevation: 0,
                   ),
-                  onPressed: () {
-                    // Navigate to MainNavigation (Dashboard & Newborn Care shell)
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (context) => const MainNavigation()),
-                    );
-                  },
-                  child: const Text(
-                    'Log in',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
+                  onPressed: _isLoading ? null : _handleLogin,
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Log in',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
                 ),
               ),
               const SizedBox(height: 24),
@@ -276,7 +362,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Text("New to HiMommy!? ", style: TextStyle(color: Colors.grey, fontSize: 13)),
                   GestureDetector(
                     onTap: () {
-                      // Navigate to SignUpScreen
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (context) => const SignUpScreen()),
