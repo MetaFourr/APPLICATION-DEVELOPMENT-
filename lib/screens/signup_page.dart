@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../main.dart'; // Accesses `supabase` and `MainNavigation`
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({Key? key}) : super(key: key);
@@ -15,8 +17,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   // State variables
   bool _obscurePassword = true;
+  bool _isLoading = false;
   int _selectedRoleIndex = 0; // 0: Parent, 1: Confinement caregiver
-  int _selectedStatusIndex = 0; // 0: Expecting, 1: A new parent
+  int _selectedStatusIndex = 0; // 0: Expecting ('pregnant'), 1: A new parent ('postpartum')
   bool _agreedToTerms = false;
 
   // Custom theme colors extracted from design
@@ -33,6 +36,79 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
+  String get _selectedRole {
+    return _selectedRoleIndex == 0 ? 'parent' : 'confinement_caregiver';
+  }
+
+  String get _selectedStatus {
+    if (_selectedRoleIndex != 0) return 'pregnant';
+    return _selectedStatusIndex == 0 ? 'pregnant' : 'postpartum';
+  }
+
+  Future<void> _handleSignUp() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill in your name, email, and password.')),
+      );
+      return;
+    }
+
+    if (password.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password must be at least 6 characters.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final AuthResponse response = await supabase.auth.signUp(
+        email: email,
+        password: password,
+        data: {
+          'full_name': name,
+          'role': _selectedRole,
+          'status': _selectedStatus,
+        },
+      );
+
+      if (!mounted) return;
+
+      if (response.user != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Account created!')),
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const MainNavigation()),
+        );
+      }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unexpected error: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -44,12 +120,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 12),
-              
+
               // Top Logo & Branding Header
               Center(
                 child: Column(
                   children: [
-                    // Heart Icon Logo
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: const BoxDecoration(
@@ -224,14 +299,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               SizedBox(
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: _agreedToTerms
-                      ? () {
-                          // Handle sign up action
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Account Created!')),
-                          );
-                        }
-                      : null,
+                  onPressed: (_agreedToTerms && !_isLoading) ? _handleSignUp : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryGreen,
                     disabledBackgroundColor: primaryGreen.withOpacity(0.5),
@@ -240,14 +308,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  child: const Text(
-                    'Create account',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Create account',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
               ),
 
@@ -263,7 +340,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   GestureDetector(
                     onTap: () {
-                      // Navigate to Login screen
+                      Navigator.pop(context); // Or push LoginScreen if needed
                     },
                     child: const Text(
                       'Log in',
@@ -292,7 +369,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  // Label Builder Helper
   Widget _buildInputLabel(String label) {
     return Text(
       label,
@@ -304,7 +380,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  // Input Field Border & Styling Helper
   InputDecoration _inputDecoration({required String hintText, Widget? suffixIcon}) {
     return InputDecoration(
       hintText: hintText,
@@ -322,7 +397,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  // Segmented Pill Toggle Switch Helper
   Widget _buildSegmentedToggle({
     required List<String> options,
     required int selectedIndex,
