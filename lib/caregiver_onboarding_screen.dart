@@ -52,7 +52,7 @@ class _CaregiverOnboardingScreenState extends State<CaregiverOnboardingScreen> {
                   border: OutlineInputBorder(),
                 ),
                 validator: (v) =>
-                    v == null || v.isEmpty ? 'Enter your name' : null,
+                    v == null || v.trim().isEmpty ? 'Enter your name' : null,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
@@ -79,6 +79,15 @@ class _CaregiverOnboardingScreenState extends State<CaregiverOnboardingScreen> {
                   labelText: 'Years of Experience',
                   border: OutlineInputBorder(),
                 ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Enter years of experience';
+                  }
+                  if (int.tryParse(v.trim()) == null) {
+                    return 'Enter a valid number';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -88,6 +97,16 @@ class _CaregiverOnboardingScreenState extends State<CaregiverOnboardingScreen> {
                   labelText: 'Hourly Rate (RM)',
                   border: OutlineInputBorder(),
                 ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Enter your hourly rate';
+                  }
+                  final rate = double.tryParse(v.trim());
+                  if (rate == null || rate <= 0) {
+                    return 'Enter a valid rate in RM';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 24),
               ElevatedButton(
