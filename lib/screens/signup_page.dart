@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart'; // Accesses `supabase` and `MainNavigation`
+import 'login_page.dart'; 
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({Key? key}) : super(key: key);
@@ -82,12 +83,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
       if (!mounted) return;
 
       if (response.user != null) {
+        // Optional: sign out so the user logs in fresh on LoginScreen
+        await supabase.auth.signOut();
+        if (!mounted) return;
+
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Account created!')),
+          const SnackBar(content: Text('Account created! Please log in.')),
         );
+        // <-- 2. Redirect to LoginScreen after registering
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const MainNavigation()),
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
         );
       }
     } on AuthException catch (e) {
@@ -340,7 +346,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   GestureDetector(
                     onTap: () {
-                      Navigator.pop(context); // Or push LoginScreen if needed
+                      // <-- 3. Explicitly navigate to LoginScreen
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (context) => const LoginScreen()),
+                      );
                     },
                     child: const Text(
                       'Log in',
