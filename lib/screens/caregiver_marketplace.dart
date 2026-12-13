@@ -39,7 +39,7 @@ class Caregiver {
     return name.isNotEmpty ? name[0].toUpperCase() : '?';
   }
 
-  // Easy conversion when you connect Firebase Firestore later:
+  // Easy conversion when you connect Firebase Firestore or Supabase later:
   // factory Caregiver.fromMap(String id, Map<String, dynamic> data) { ... }
 }
 
@@ -57,7 +57,15 @@ class _CaregiverMarketplaceScreenState
   String _selectedLocation = 'Klang Valley';
   String _selectedDate = 'Any date';
 
-  // Temporary dummy data — replace this list with your Firestore Stream later
+  // Custom pink theme colors (matching LoginScreen & SignUpScreen)
+  static const Color primaryPink = Color(0xFFD86C88); // Warm rose pink
+  static const Color lightPinkBg = Color(0xFFFDF2F5); // Soft blush tint
+  static const Color pageBg = Color(0xFFFFFAFB); // Ultra-soft blush off-white
+  static const Color borderPink = Color(0xFFF3C6D3); // Gentle pink border
+  static const Color textDark = Color(0xFF1F2937);
+  static const Color textMuted = Color(0xFF7A636A); // Warm dusty rose-grey
+
+  // Temporary dummy data — replace this list with your database stream later
   final List<Caregiver> _allCaregivers = [
     Caregiver(
       id: '1',
@@ -112,7 +120,7 @@ class _CaregiverMarketplaceScreenState
     final caregivers = _filteredCaregivers;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9F7), // Soft off-white background
+      backgroundColor: pageBg,
       body: SafeArea(
         child: Column(
           children: [
@@ -134,7 +142,7 @@ class _CaregiverMarketplaceScreenState
                               fontSize: 11,
                               letterSpacing: 1.1,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF6B726E),
+                              color: primaryPink,
                             ),
                           ),
                           SizedBox(height: 4),
@@ -143,7 +151,7 @@ class _CaregiverMarketplaceScreenState
                             style: TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF1F2924),
+                              color: textDark,
                             ),
                           ),
                         ],
@@ -153,11 +161,13 @@ class _CaregiverMarketplaceScreenState
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFE2E6E3)),
+                          border: Border.all(color: borderPink),
                         ),
                         child: IconButton(
-                          icon: const Icon(Icons.favorite_border,
-                              color: Color(0xFF2E473B)),
+                          icon: const Icon(
+                            Icons.favorite_border,
+                            color: primaryPink,
+                          ),
                           onPressed: () {
                             // Navigate to saved caregivers
                           },
@@ -170,25 +180,32 @@ class _CaregiverMarketplaceScreenState
                   // Search Bar
                   TextField(
                     controller: _searchController,
+                    cursorColor: primaryPink,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       hintText: 'Name, language or location',
                       hintStyle: const TextStyle(
-                        color: Color(0xFF8A948E),
+                        color: Color(0xFF9E888F),
                         fontSize: 14,
                       ),
-                      prefixIcon: const Icon(Icons.search,
-                          color: Color(0xFF6B726E), size: 20),
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        color: primaryPink,
+                        size: 20,
+                      ),
                       filled: true,
                       fillColor: Colors.white,
                       contentPadding: const EdgeInsets.symmetric(vertical: 12),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFD5DDD8)),
+                        borderSide: const BorderSide(color: borderPink),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF2E473B)),
+                        borderSide: const BorderSide(
+                          color: primaryPink,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
@@ -228,21 +245,26 @@ class _CaregiverMarketplaceScreenState
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEEF1EE),
+                      color: lightPinkBg,
                       borderRadius: BorderRadius.circular(12),
+                      border:
+                          Border.all(color: borderPink.withValues(alpha: 0.6)),
                     ),
                     child: const Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.shield_outlined,
-                            size: 18, color: Color(0xFF5A6660)),
+                        Icon(
+                          Icons.shield_outlined,
+                          size: 18,
+                          color: primaryPink,
+                        ),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'Fictional sample profiles. Badges illustrate proposed identity, training & reference checks.',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: Color(0xFF4F5B55),
+                              color: textMuted,
                               height: 1.35,
                             ),
                           ),
@@ -261,7 +283,7 @@ class _CaregiverMarketplaceScreenState
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF1F2924),
+                          color: textDark,
                         ),
                       ),
                       Text(
@@ -269,7 +291,7 @@ class _CaregiverMarketplaceScreenState
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF3A6B56),
+                          color: primaryPink,
                         ),
                       ),
                     ],
@@ -292,7 +314,7 @@ class _CaregiverMarketplaceScreenState
                     'Compare experience, availability and care preferences.',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: Color(0xFF7A857F),
+                      color: textMuted,
                     ),
                   ),
                 ],
@@ -318,7 +340,7 @@ class _CaregiverMarketplaceScreenState
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFD5DDD8)),
+            border: Border.all(color: borderPink),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -330,12 +352,12 @@ class _CaregiverMarketplaceScreenState
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFF2B3630),
+                    color: textDark,
                   ),
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(icon, size: 16, color: const Color(0xFF5A6660)),
+              Icon(icon, size: 16, color: primaryPink),
             ],
           ),
         ),
@@ -348,6 +370,13 @@ class _CaregiverMarketplaceScreenState
 class _CaregiverCard extends StatelessWidget {
   final Caregiver caregiver;
   final VoidCallback onTap;
+
+  // Matching theme constants
+  static const Color primaryPink = Color(0xFFD86C88);
+  static const Color lightPinkBg = Color(0xFFFDF2F5);
+  static const Color borderPink = Color(0xFFF3C6D3);
+  static const Color textDark = Color(0xFF1F2937);
+  static const Color textMuted = Color(0xFF7A636A);
 
   const _CaregiverCard({
     required this.caregiver,
@@ -364,7 +393,14 @@ class _CaregiverCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE0E5E2)),
+          border: Border.all(color: borderPink.withValues(alpha: 0.85)),
+          boxShadow: [
+            BoxShadow(
+              color: primaryPink.withValues(alpha: 0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,12 +410,12 @@ class _CaregiverCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 24,
-                  backgroundColor: const Color(0xFFE8ECE9),
+                  backgroundColor: lightPinkBg,
                   child: Text(
                     caregiver.initials,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF3E4A44),
+                      fontWeight: FontWeight.w700,
+                      color: primaryPink,
                     ),
                   ),
                 ),
@@ -393,7 +429,7 @@ class _CaregiverCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF1F2924),
+                          color: textDark,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -401,13 +437,13 @@ class _CaregiverCard extends StatelessWidget {
                         '${caregiver.location} · ${caregiver.yearsExperience} years experience',
                         style: const TextStyle(
                           fontSize: 13,
-                          color: Color(0xFF68736D),
+                          color: textMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: Color(0xFF68736D)),
+                const Icon(Icons.chevron_right, color: primaryPink),
               ],
             ),
             const SizedBox(height: 12),
@@ -422,21 +458,21 @@ class _CaregiverCard extends StatelessWidget {
                   _buildBadge(
                     icon: Icons.verified_outlined,
                     text: 'Verified profile',
-                    bgColor: const Color(0xFFEAF3EE),
-                    textColor: const Color(0xFF2F664D),
+                    bgColor: lightPinkBg,
+                    textColor: primaryPink,
                   ),
                 _buildBadge(
-                  icon: Icons.star,
+                  icon: Icons.star_rounded,
                   text: '${caregiver.rating} (${caregiver.reviewCount})',
-                  bgColor: const Color(0xFFF1F3F1),
-                  textColor: const Color(0xFF3E4A44),
+                  bgColor: const Color(0xFFFFF7EC),
+                  textColor: const Color(0xFFB4690E),
                 ),
                 if (caregiver.isSample)
                   const Text(
                     'Sample',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFF8A948E),
+                      color: Color(0xFF9E888F),
                     ),
                   ),
               ],
@@ -448,7 +484,7 @@ class _CaregiverCard extends StatelessWidget {
               caregiver.languages.join(' · '),
               style: const TextStyle(
                 fontSize: 13,
-                color: Color(0xFF4F5B55),
+                color: textMuted,
               ),
             ),
             const SizedBox(height: 14),
@@ -466,7 +502,7 @@ class _CaregiverCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2924),
+                        color: textDark,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -474,7 +510,7 @@ class _CaregiverCard extends StatelessWidget {
                       caregiver.durationText,
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF7A857F),
+                        color: textMuted,
                       ),
                     ),
                   ],
@@ -486,7 +522,7 @@ class _CaregiverCard extends StatelessWidget {
                       'Available ${caregiver.availableFrom}',
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF68736D),
+                        color: textMuted,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -497,12 +533,15 @@ class _CaregiverCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF2F664D),
+                            color: primaryPink,
                           ),
                         ),
                         SizedBox(width: 4),
-                        Icon(Icons.arrow_forward,
-                            size: 15, color: Color(0xFF2F664D)),
+                        Icon(
+                          Icons.arrow_forward,
+                          size: 15,
+                          color: primaryPink,
+                        ),
                       ],
                     ),
                   ],
