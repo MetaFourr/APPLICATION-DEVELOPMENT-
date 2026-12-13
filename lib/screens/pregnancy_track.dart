@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PregnancyTrackScreen extends StatefulWidget {
   const PregnancyTrackScreen({super.key});
@@ -9,6 +10,7 @@ class PregnancyTrackScreen extends StatefulWidget {
 
 class _PregnancyTrackScreenState extends State<PregnancyTrackScreen> {
   // Theme colors matching your main.dart & wireframe
+  final _supabase = Supabase.instance.client;
   final Color _primaryGreen = const Color(0xFF5B7566);
   final Color _softGreenBg = const Color(0xFFE7EDE9);
   final Color _bgColor = const Color(0xFFFBFBFB);
@@ -62,10 +64,54 @@ class _PregnancyTrackScreenState extends State<PregnancyTrackScreen> {
   };
 
   @override
-  void initState() {
-    super.initState();
-    _calculatePregnancyProgress();
+void initState() {
+  super.initState();
+  _calculatePregnancyProgress();
+  _loadData();
+}
+
+Future<void> _loadData() async {
+  final user = _supabase.auth.currentUser;
+  if (user == null) return;
+
+  try {
+    // Due date
+    final profile = await _supabase
+        .from('profiles')
+        .select('due_date')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    if (profile != null && profile['due_date'] != null) {
+      _dueDate = DateTime.parse(profile['due_date'] as String);
+    }
+
+    // Latest check-ins (RLS already limits this to the current user)
+    final rows = await _supabase
+        .from('daily_checkins')
+        .select()
+        .order('created_at', ascending: false)
+        .limit(30);
+
+    final checkIns = rows.map<Map<String, dynamic>>((r) => {
+          'mood': r['mood'],
+          'symptoms': List<String>.from(r['symptoms'] ?? []),
+          'notes': r['notes'],
+          'date': DateTime.parse(r['created_at'] as String).toLocal(),
+        }).toList();
+
+    if (!mounted) return;
+    setState(() {
+      _localCheckIns
+        ..clear()
+        ..addAll(checkIns);
+      if (checkIns.isNotEmpty) _selectedMood = checkIns.first['mood'] as String;
+    });
+    _calculatePregnancyProgress(); // recalculates the week from the saved due date
+  } on PostgrestException catch (e) {
+    debugPrint('Load error: ${e.message}');
   }
+}
 
   void _calculatePregnancyProgress() {
     final now = DateTime.now();
@@ -92,11 +138,26 @@ class _PregnancyTrackScreenState extends State<PregnancyTrackScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-  void _saveCheckIn({
-    required String mood,
-    List<String> symptoms = const [],
-    String? notes,
-  }) {
+  Future<void> _saveCheckIn({
+  required String mood,
+  List<String> symptoms = const [],
+  String? notes,
+}) async {
+  final user = _supabase.auth.currentUser;
+  if (user == null) {
+    _snack('Please log in first.');
+    return;
+  }
+
+  try {
+    await _supabase.from('daily_checkins').insert({
+      'user_id': user.id,
+      'mood': mood,
+      'symptoms': symptoms,
+      'notes': (notes == null || notes.isEmpty) ? null : notes,
+    });
+
+    if (!mounted) return;
     setState(() {
       _selectedMood = mood;
       _localCheckIns.insert(0, {
@@ -106,15 +167,18 @@ class _PregnancyTrackScreenState extends State<PregnancyTrackScreen> {
         'date': DateTime.now(),
       });
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Saved check-in ($mood)'),
-        backgroundColor: _primaryGreen,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    _snack('Saved check-in ($mood)', color: _primaryGreen);
+  } on PostgrestException catch (e) {
+    _snack('Could not save: ${e.message}');
   }
+}
+
+void _snack(String msg, {Color? color}) {
+  if (!mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(msg), backgroundColor: color, duration: const Duration(seconds: 2)),
+  );
+}
 
   void _showLogSheet() {
     final noteController = TextEditingController();
