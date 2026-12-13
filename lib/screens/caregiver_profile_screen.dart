@@ -51,7 +51,9 @@ class CaregiverProfileScreen extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                subtitle: Text('$specialty\n⭐ 4.9 (42 Reviews) • $rate'),
+                subtitle: Text(
+                  '$specialty\n⭐ 4.9 (42 Reviews) • $rate\nAvailability: Mon–Sat • 8:00 AM – 6:00 PM',
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -65,13 +67,18 @@ class CaregiverProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Text(
-              'Certifications & Skills',
+              'Certifications & Location',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: const [
+                Chip(
+                  avatar: Icon(Icons.location_on, size: 16, color: Color(0xFF5B7566)),
+                  label: Text('Johor Bahru'),
+                ),
                 Chip(label: Text('Infant CPR Certified')),
                 Chip(label: Text('Newborn Care')),
                 Chip(label: Text('First Aid')),
