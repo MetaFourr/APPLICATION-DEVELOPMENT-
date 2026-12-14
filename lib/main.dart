@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'; // moved up here
 import 'screens/newborn_care_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'screens/login_page.dart';
+import 'screens/community_post.dart';
 import 'screens/pregnancy_track.dart';
 import 'screens/account_screen.dart';
 
@@ -56,6 +57,7 @@ class _MainNavigationState extends State<MainNavigation> {
     DashboardScreen(),
     PregnancyTrackScreen(),
     NewbornCareScreen(),
+    CommunityScreen(),
     AccountScreen(), // Added AccountScreen at Index 3
   ];
 
@@ -88,6 +90,10 @@ class _MainNavigationState extends State<MainNavigation> {
           BottomNavigationBarItem(
             icon: Icon(Icons.child_care_rounded),
             label: 'Newborn Care',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.forum_outlined),
+            label: 'Community',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person_outline_rounded),
