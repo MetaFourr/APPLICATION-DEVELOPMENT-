@@ -4,7 +4,7 @@ import '../main.dart'; // Accesses `supabase` and `MainNavigation`
 import 'login_page.dart';
 
 class SignUpScreen extends StatefulWidget {
-  const SignUpScreen({Key? key}) : super(key: key);
+  const SignUpScreen({super.key});
 
   @override
   State<SignUpScreen> createState() => _SignUpScreenState();
@@ -58,9 +58,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 6 characters.')),
+        const SnackBar(content: Text('Password must be at least 8 characters.')),
       );
       return;
     }
@@ -83,14 +83,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
       if (!mounted) return;
 
       if (response.user != null) {
-        // Optional: sign out so the user logs in fresh on LoginScreen
-        await supabase.auth.signOut();
-        if (!mounted) return;
-
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Account created! Please log in.')),
+          const SnackBar(
+            content: Text('Account created! Please check your email to verify before logging in.'),
+          ),
         );
-        // Redirect to LoginScreen after registering
+
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (context) => const LoginScreen()),
@@ -313,7 +311,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   onPressed: (_agreedToTerms && !_isLoading) ? _handleSignUp : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primaryPink,
-                    disabledBackgroundColor: primaryPink.withOpacity(0.45),
+                    disabledBackgroundColor: primaryPink.withValues(alpha: 0.45),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
