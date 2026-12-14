@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../main.dart';
 import 'login_page.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -10,13 +13,17 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   // Interactive User State
-  String _userName = 'Maya Tan';
-  String _userEmail = 'maya@example.com';
+  String _userName = 'Loading...';
+  String _userEmail = '';
+  String? _avatarUrl;
+  String _status = 'pregnant';
   String _dueDate = '21 Feb 2027';
   String _selectedLanguage = 'English';
   bool _notificationsEnabled = true;
   bool _hasBabyProfile = false;
-  String _babyName = 'Baby Noah';
+  final String _babyName = 'Baby Noah';
+  bool _isLoadingProfile = true;
+  bool _isUploadingAvatar = false;
 
   // Aesthetic Soft Rose & Blush Palette
   static const Color _bgColor = Color(0xFFFFF7F8);
@@ -28,12 +35,180 @@ class _AccountScreenState extends State<AccountScreen> {
   static const Color _textPrimary = Color(0xFF2A1B20);
   static const Color _textSecondary = Color(0xFF856B72);
 
+  @override
+  void initState() {
+    super.initState();
+    _loadUserProfile();
+  }
+
+  Future<void> _loadUserProfile() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      if (!mounted) return;
+      setState(() {
+        _userName = 'Guest';
+        _userEmail = 'Not signed in';
+        _isLoadingProfile = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _userEmail = user.email ?? '';
+      _isLoadingProfile = true;
+    });
+
+    try {
+      final Map<String, dynamic>? profile = await supabase
+          .from('profiles')
+          .select('full_name, status, avatar_url')
+          .eq('id', user.id)
+          .maybeSingle();
+
+      if (!mounted) return;
+
+      final fetchedName = (profile?['full_name'] as String?)?.trim();
+      final fetchedStatus =
+          (profile?['status'] as String?)?.trim() ?? 'pregnant';
+      final fetchedAvatar = (profile?['avatar_url'] as String?)?.trim();
+
+      setState(() {
+        _userName = (fetchedName != null && fetchedName.isNotEmpty)
+            ? fetchedName
+            : (user.email?.split('@').first ?? 'User');
+        _status = fetchedStatus;
+        _avatarUrl = (fetchedAvatar != null && fetchedAvatar.isNotEmpty)
+            ? fetchedAvatar
+            : null;
+        _hasBabyProfile = fetchedStatus == 'postpartum';
+        _isLoadingProfile = false;
+      });
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _userName = user.email?.split('@').first ?? 'User';
+        _isLoadingProfile = false;
+      });
+      _showSnack('Could not load profile: ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _userName = user.email?.split('@').first ?? 'User';
+        _isLoadingProfile = false;
+      });
+      _showSnack('Unexpected error loading profile: $e');
+    }
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      _showSnack('Please log in first.');
+      return;
+    }
+
+    try {
+      final picker = ImagePicker();
+      final XFile? picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+
+      if (picked == null) return; // User cancelled
+
+      setState(() => _isUploadingAvatar = true);
+
+      final bytes = await picked.readAsBytes();
+      final fileExt = picked.name.contains('.')
+          ? picked.name.split('.').last.toLowerCase()
+          : 'jpg';
+      final mimeType = fileExt == 'png' ? 'image/png' : 'image/jpeg';
+      final filePath = '${user.id}/avatar.$fileExt';
+
+      // Upload bytes to Supabase Storage 'avatars' bucket (works on mobile, desktop & web)
+      await supabase.storage.from('avatars').uploadBinary(
+            filePath,
+            bytes,
+            fileOptions: FileOptions(
+              contentType: mimeType,
+              upsert: true,
+            ),
+          );
+
+      // Get public URL with cache-busting timestamp so new photo renders immediately
+      final publicUrl = supabase.storage.from('avatars').getPublicUrl(filePath);
+      final freshUrl = '$publicUrl?t=${DateTime.now().millisecondsSinceEpoch}';
+
+      // Save avatar_url in public.profiles
+      await supabase
+          .from('profiles')
+          .update({'avatar_url': freshUrl})
+          .eq('id', user.id);
+
+      if (!mounted) return;
+      setState(() {
+        _avatarUrl = freshUrl;
+        _isUploadingAvatar = false;
+      });
+      _showSnack('Profile photo updated!');
+    } on StorageException catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingAvatar = false);
+      _showSnack('Upload failed: ${e.message}');
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingAvatar = false);
+      _showSnack('Database error: ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isUploadingAvatar = false);
+      _showSnack('Could not pick image: $e');
+    }
+  }
+
+  Future<void> _updateProfileInDatabase(
+      String newName, String newDueDate) async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+
+    try {
+      await supabase
+          .from('profiles')
+          .update({'full_name': newName})
+          .eq('id', user.id);
+
+      if (!mounted) return;
+      setState(() {
+        _userName = newName;
+        if (newDueDate.isNotEmpty) {
+          _dueDate = newDueDate;
+        }
+      });
+      _showSnack('Profile updated in database!');
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      _showSnack('Failed to update profile: ${e.message}');
+    }
+  }
+
   String get _initials {
-    final parts = _userName.trim().split(' ');
+    final parts = _userName.trim().split(RegExp(r'\s+'));
     if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
     }
-    return _userName.isNotEmpty ? _userName[0].toUpperCase() : 'M';
+    return _userName.isNotEmpty ? _userName[0].toUpperCase() : 'U';
+  }
+
+  String get _journeyTitle {
+    if (_hasBabyProfile) {
+      return 'Postnatal · $_babyName (2 mos)';
+    }
+    if (_status == 'trying') {
+      return 'Your journey · Trying to conceive';
+    }
+    return 'Your journey · Expecting';
   }
 
   void _showSnack(String message) {
@@ -48,11 +223,94 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
+  Widget _buildProfileAvatar({double size = 58}) {
+    return GestureDetector(
+      onTap: _isUploadingAvatar ? null : _pickAndUploadAvatar,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFF39EB1), Color(0xFFD95D78)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              shape: BoxShape.circle,
+            ),
+            child: ClipOval(
+              child: _isUploadingAvatar
+                  ? const Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      ),
+                    )
+                  : (_avatarUrl != null
+                      ? Image.network(
+                          _avatarUrl!,
+                          width: size,
+                          height: size,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Center(
+                            child: Text(
+                              _initials,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Center(
+                          child: Text(
+                            _initials,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                              color: Colors.white,
+                            ),
+                          ),
+                        )),
+            ),
+          ),
+          // Instagram-style camera badge
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: _primaryPink,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(
+                Icons.camera_alt_rounded,
+                size: 11,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // Interactive Modal: Edit Profile
   void _openEditProfileSheet() {
     final nameController = TextEditingController(text: _userName);
     final emailController = TextEditingController(text: _userEmail);
     final dueController = TextEditingController(text: _dueDate);
+    bool isSaving = false;
 
     showModalBottomSheet(
       context: context,
@@ -62,110 +320,148 @@ class _AccountScreenState extends State<AccountScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: _borderColor,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
+        return StatefulBuilder(
+          builder: (modalContext, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 24,
+                right: 24,
+                top: 20,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
               ),
-              const SizedBox(height: 18),
-              const Text(
-                'Edit Profile',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: _textPrimary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: nameController,
-                decoration: InputDecoration(
-                  labelText: 'Full Name',
-                  filled: true,
-                  fillColor: _bgColor,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: _borderColor),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: emailController,
-                decoration: InputDecoration(
-                  labelText: 'Email Address',
-                  filled: true,
-                  fillColor: _bgColor,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: _borderColor),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: dueController,
-                decoration: InputDecoration(
-                  labelText: 'Estimated Due Date',
-                  filled: true,
-                  fillColor: _bgColor,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: _borderColor),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () {
-                    setState(() {
-                      if (nameController.text.trim().isNotEmpty) {
-                        _userName = nameController.text.trim();
-                      }
-                      if (emailController.text.trim().isNotEmpty) {
-                        _userEmail = emailController.text.trim();
-                      }
-                      if (dueController.text.trim().isNotEmpty) {
-                        _dueDate = dueController.text.trim();
-                      }
-                    });
-                    Navigator.pop(ctx);
-                    _showSnack('Profile updated!');
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _primaryPink,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: _borderColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                   ),
-                  child: const Text(
-                    'Save Changes',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Edit Profile',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  Center(
+                    child: Column(
+                      children: [
+                        _buildProfileAvatar(size: 74),
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            await _pickAndUploadAvatar();
+                          },
+                          child: const Text(
+                            'Change profile photo',
+                            style: TextStyle(
+                              color: _primaryPink,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      labelText: 'Full Name',
+                      filled: true,
+                      fillColor: _bgColor,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: _borderColor),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: emailController,
+                    readOnly: true,
+                    decoration: InputDecoration(
+                      labelText: 'Email Address',
+                      filled: true,
+                      fillColor: _bgColor,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: _borderColor),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: dueController,
+                    decoration: InputDecoration(
+                      labelText: 'Estimated Due Date',
+                      filled: true,
+                      fillColor: _bgColor,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: _borderColor),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: isSaving
+                          ? null
+                          : () async {
+                              final updatedName = nameController.text.trim();
+                              final updatedDue = dueController.text.trim();
+                              if (updatedName.isEmpty) {
+                                _showSnack('Name cannot be empty.');
+                                return;
+                              }
+                              setModalState(() => isSaving = true);
+                              await _updateProfileInDatabase(
+                                  updatedName, updatedDue);
+                              if (!ctx.mounted) return;
+                              Navigator.pop(ctx);
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _primaryPink,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: isSaving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Save Changes',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 15),
+                            ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -313,35 +609,15 @@ class _AccountScreenState extends State<AccountScreen> {
                   children: [
                     Row(
                       children: [
-                        // Gradient Avatar
-                        Container(
-                          width: 54,
-                          height: 54,
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0xFFF39EB1), Color(0xFFD95D78)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            _initials,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
+                        // Tappable Avatar with Camera Badge
+                        _buildProfileAvatar(size: 58),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _userName,
+                                _isLoadingProfile ? 'Loading...' : _userName,
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -427,9 +703,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    _hasBabyProfile
-                                        ? 'Postnatal · $_babyName (2 mos)'
-                                        : 'Your journey · Expecting',
+                                    _journeyTitle,
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
@@ -630,7 +904,9 @@ class _AccountScreenState extends State<AccountScreen> {
                 width: double.infinity,
                 height: 52,
                 child: OutlinedButton.icon(
-                  onPressed: () {
+                  onPressed: () async {
+                    await supabase.auth.signOut();
+                    if (!context.mounted) return;
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
