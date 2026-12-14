@@ -35,6 +35,15 @@ class _AccountScreenState extends State<AccountScreen> {
   static const Color _textPrimary = Color(0xFF2A1B20);
   static const Color _textSecondary = Color(0xFF856B72);
 
+  // Allowed photo extensions (blocks PDFs and other non-image files)
+  static const List<String> _allowedImageExtensions = [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'heic',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -100,7 +109,132 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  Future<void> _pickAndUploadAvatar() async {
+  // Opens bottom sheet to choose Upload Photo vs Take Photo
+  void _openAvatarSourceSheet() {
+    if (_isUploadingAvatar) return;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: _cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: _borderColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'Update Profile Photo',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              // Explicit notice: Photos only, no PDF allowed
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: _softPink,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.info_outline_rounded,
+                        size: 16, color: _primaryPink),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Photos only (JPG, PNG, WEBP). PDF files are not allowed.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _primaryPink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                leading: _buildIconBadge(
+                  Icons.photo_library_rounded,
+                  _softPink,
+                  _primaryPink,
+                ),
+                title: const Text(
+                  'Upload from Gallery',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _textPrimary,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Choose an existing photo from your device',
+                  style: TextStyle(fontSize: 12, color: _textSecondary),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndUploadAvatar(ImageSource.gallery);
+                },
+              ),
+              const Divider(color: _borderColor, height: 8),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                leading: _buildIconBadge(
+                  Icons.camera_alt_rounded,
+                  _accentPeach,
+                  const Color(0xFFE07A5F),
+                ),
+                title: const Text(
+                  'Take a Photo',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _textPrimary,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Use your camera to capture a new photo',
+                  style: TextStyle(fontSize: 12, color: _textSecondary),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndUploadAvatar(ImageSource.camera);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickAndUploadAvatar(ImageSource source) async {
     final user = supabase.auth.currentUser;
     if (user == null) {
       _showSnack('Please log in first.');
@@ -110,7 +244,7 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       final picker = ImagePicker();
       final XFile? picked = await picker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: 800,
         maxHeight: 800,
         imageQuality: 85,
@@ -118,16 +252,29 @@ class _AccountScreenState extends State<AccountScreen> {
 
       if (picked == null) return; // User cancelled
 
+      // Validate file extension to strictly reject PDFs and non-image files
+      final fileExt = picked.name.contains('.')
+          ? picked.name.split('.').last.toLowerCase().trim()
+          : '';
+
+      if (fileExt == 'pdf' || !_allowedImageExtensions.contains(fileExt)) {
+        _showErrorPopup(
+          title: 'Invalid File Type',
+          message:
+              'Only photo files (JPG, PNG, WEBP) are supported. PDFs and other documents are not allowed.',
+        );
+        return;
+      }
+
       setState(() => _isUploadingAvatar = true);
 
       final bytes = await picked.readAsBytes();
-      final fileExt = picked.name.contains('.')
-          ? picked.name.split('.').last.toLowerCase()
-          : 'jpg';
-      final mimeType = fileExt == 'png' ? 'image/png' : 'image/jpeg';
+      final mimeType = fileExt == 'png'
+          ? 'image/png'
+          : (fileExt == 'webp' ? 'image/webp' : 'image/jpeg');
       final filePath = '${user.id}/avatar.$fileExt';
 
-      // Upload bytes to Supabase Storage 'avatars' bucket (works on mobile, desktop & web)
+      // Upload bytes to Supabase Storage 'avatars' bucket
       await supabase.storage.from('avatars').uploadBinary(
             filePath,
             bytes,
@@ -137,7 +284,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           );
 
-      // Get public URL with cache-busting timestamp so new photo renders immediately
+      // Get public URL with cache-busting timestamp
       final publicUrl = supabase.storage.from('avatars').getPublicUrl(filePath);
       final freshUrl = '$publicUrl?t=${DateTime.now().millisecondsSinceEpoch}';
 
@@ -152,7 +299,12 @@ class _AccountScreenState extends State<AccountScreen> {
         _avatarUrl = freshUrl;
         _isUploadingAvatar = false;
       });
-      _showSnack('Profile photo updated!');
+
+      // Pop-up confirmation notification
+      _showSuccessPopup(
+        title: 'Profile Picture Updated!',
+        message: 'Your profile picture has been successfully updated.',
+      );
     } on StorageException catch (e) {
       if (!mounted) return;
       setState(() => _isUploadingAvatar = false);
@@ -164,8 +316,158 @@ class _AccountScreenState extends State<AccountScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isUploadingAvatar = false);
-      _showSnack('Could not pick image: $e');
+      _showSnack('Could not access camera or gallery: $e');
     }
+  }
+
+  void _showSuccessPopup({
+    required String title,
+    required String message,
+  }) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: _cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: _borderColor),
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(
+                  color: _softPink,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_circle_rounded,
+                  color: _primaryPink,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: _textSecondary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryPink,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Awesome!',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showErrorPopup({
+    required String title,
+    required String message,
+  }) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: _cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: _borderColor),
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(
+                  color: _accentPeach,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.error_outline_rounded,
+                  color: Color(0xFFE07A5F),
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: _textSecondary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryPink,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Got it',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _updateProfileInDatabase(
@@ -225,7 +527,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Widget _buildProfileAvatar({double size = 58}) {
     return GestureDetector(
-      onTap: _isUploadingAvatar ? null : _pickAndUploadAvatar,
+      onTap: _isUploadingAvatar ? null : _openAvatarSourceSheet,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -359,12 +661,12 @@ class _AccountScreenState extends State<AccountScreen> {
                         _buildProfileAvatar(size: 74),
                         const SizedBox(height: 6),
                         TextButton(
-                          onPressed: () async {
+                          onPressed: () {
                             Navigator.pop(ctx);
-                            await _pickAndUploadAvatar();
+                            _openAvatarSourceSheet();
                           },
                           child: const Text(
-                            'Change profile photo',
+                            'Change profile photo (JPG/PNG only)',
                             style: TextStyle(
                               color: _primaryPink,
                               fontWeight: FontWeight.w700,
