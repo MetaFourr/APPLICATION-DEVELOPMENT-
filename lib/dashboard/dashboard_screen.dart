@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'dashboard_widgets.dart'; // Imports your separate widget components
 import '../screens/baby_development_screen.dart';
-import '../screens/profile_screen.dart';
+import '../screens/caregiver_marketplace.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({Key? key}) : super(key: key);
@@ -95,7 +95,7 @@ class DashboardScreen extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const ProfileScreen(),
+                    builder: (context) => const CaregiverMarketplaceScreen(),
                   ),
                 );
               },
@@ -116,3 +116,7 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 }
+
+
+
+
