@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart';
 // Import signup_page.dart to navigate to your sign up screen
 import 'signup_page.dart';
+// Import caregiver_onboarding_screen.dart
+import '../caregiver_onboarding_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -62,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // 2. Check and load the user's matching row from public.profiles
       final Map<String, dynamic>? profile = await supabase
           .from('profiles')
-          .select('id, full_name, status')
+          .select('id, full_name, role, status')
           .eq('id', user.id)
           .maybeSingle();
 
@@ -80,16 +82,50 @@ class _LoginScreenState extends State<LoginScreen> {
       final String displayName = (profile['full_name'] as String?)?.trim().isNotEmpty == true
           ? profile['full_name'] as String
           : 'there';
+      final String dbRole = (profile['role'] as String?) ?? 'parent';
       final String status = (profile['status'] as String?) ?? 'pregnant';
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Welcome back, $displayName ($status)!')),
-      );
+      // Verify selected role toggle matches the user's registered role
+      final bool isCaregiverSelected = _selectedRole == 'Caregiver';
+      if (isCaregiverSelected && dbRole != 'confinement_caregiver') {
+        await supabase.auth.signOut();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This account is registered as a Parent. Please log in as Parent.'),
+          ),
+        );
+        return;
+      }
+      if (!isCaregiverSelected && dbRole == 'confinement_caregiver') {
+        await supabase.auth.signOut();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This account is registered as a Caregiver. Please log in as Caregiver.'),
+          ),
+        );
+        return;
+      }
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const MainNavigation()),
-      );
+      // 3. Navigate based on role
+      if (dbRole == 'confinement_caregiver') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Welcome back, $displayName!')),
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const CaregiverOnboardingScreen()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Welcome back, $displayName ($status)!')),
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const MainNavigation()),
+        );
+      }
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
