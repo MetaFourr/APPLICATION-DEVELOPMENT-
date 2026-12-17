@@ -1,3 +1,5 @@
+import 'dart:core';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -16,9 +18,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
   bool _isJoinedCircle = false;
   bool _isLoading = true;
 
-  List> _posts = [];
+  var _posts = <Map<String, dynamic>>[];
   Set<String> _savedPostIds = {};
-  Set<String> _likedPostIds = {};
+  final Set<String> _likedPostIds = {};
 
   // Color Palette aligned with main.dart (0xFF5B7566 & 0xFFFBFBFB)
   static const Color bgCream = Color(0xFFFBFBFB);
@@ -54,7 +56,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
       if (!mounted) return;
       setState(() {
-        _posts = List>.from(postsResponse);
+        _posts = postsResponse
+          .map((post) => post)
+          .toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -204,7 +208,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
-  List> get _filteredPosts {
+  List<Map<String, dynamic>> get _filteredPosts {
     return _posts.where((post) {
       final matchesSearch = post['title']
               .toString()
