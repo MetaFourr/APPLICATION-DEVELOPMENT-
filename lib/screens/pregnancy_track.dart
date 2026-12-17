@@ -88,7 +88,7 @@ Future<void> _loadData() async {
 
     // Latest check-ins (RLS already limits this to the current user)
     final rows = await _supabase
-        .from('daily_checkins')
+        .from('pregnancy_tracker')
         .select()
         .order('created_at', ascending: false)
         .limit(30);
@@ -150,7 +150,7 @@ Future<void> _loadData() async {
   }
 
   try {
-    await _supabase.from('daily_checkins').insert({
+    await _supabase.from('pregnancy_tracker').insert({
       'user_id': user.id,
       'mood': mood,
       'symptoms': symptoms,
