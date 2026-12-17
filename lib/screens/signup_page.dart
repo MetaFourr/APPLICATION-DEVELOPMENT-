@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart'; // Accesses `supabase` and `MainNavigation`
+import 'login_page.dart';
 
 class SignUpScreen extends StatefulWidget {
-  const SignUpScreen({Key? key}) : super(key: key);
+  const SignUpScreen({super.key});
 
   @override
   State<SignUpScreen> createState() => _SignUpScreenState();
@@ -22,10 +23,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
   int _selectedStatusIndex = 0; // 0: Expecting ('pregnant'), 1: A new parent ('postpartum')
   bool _agreedToTerms = false;
 
-  // Custom theme colors extracted from design
-  static const Color primaryGreen = Color(0xFF5B7566);
-  static const Color lightGreyBg = Color(0xFFF2F3EE);
-  static const Color borderGrey = Color(0xFFD1D5DB);
+  // Custom pink theme colors
+  static const Color primaryPink = Color(0xFFD86C88); // Warm rose pink
+  static const Color lightPinkBg = Color(0xFFFDF2F5); // Soft blush tint
+  static const Color borderPink = Color(0xFFF3C6D3); // Gentle pink border
   static const Color textDark = Color(0xFF1F2937);
 
   @override
@@ -57,9 +58,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 6 characters.')),
+        const SnackBar(content: Text('Password must be at least 8 characters.')),
       );
       return;
     }
@@ -83,11 +84,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
       if (response.user != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Account created!')),
+          const SnackBar(
+            content: Text('Account created! Please check your email to verify before logging in.'),
+          ),
         );
+
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const MainNavigation()),
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
         );
       }
     } on AuthException catch (e) {
@@ -126,17 +130,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 child: Column(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(14),
                       decoration: const BoxDecoration(
+                        color: lightPinkBg,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
                         Icons.favorite_border_rounded,
-                        size: 48,
-                        color: primaryGreen,
+                        size: 44,
+                        color: primaryPink,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
                     const Text(
                       'HiMommy!',
                       style: TextStyle(
@@ -186,6 +191,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               const SizedBox(height: 6),
               TextField(
                 controller: _nameController,
+                cursorColor: primaryPink,
                 decoration: _inputDecoration(hintText: 'Maya Tan'),
               ),
 
@@ -196,6 +202,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               const SizedBox(height: 6),
               TextField(
                 controller: _emailController,
+                cursorColor: primaryPink,
                 keyboardType: TextInputType.emailAddress,
                 decoration: _inputDecoration(
                   hintText: 'maya@example.com',
@@ -210,6 +217,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               const SizedBox(height: 6),
               TextField(
                 controller: _passwordController,
+                cursorColor: primaryPink,
                 obscureText: _obscurePassword,
                 decoration: _inputDecoration(
                   hintText: 'At least 8 characters',
@@ -269,7 +277,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     height: 24,
                     child: Checkbox(
                       value: _agreedToTerms,
-                      activeColor: primaryGreen,
+                      activeColor: primaryPink,
+                      side: const BorderSide(color: borderPink, width: 1.5),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(4),
                       ),
@@ -301,8 +310,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 child: ElevatedButton(
                   onPressed: (_agreedToTerms && !_isLoading) ? _handleSignUp : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryGreen,
-                    disabledBackgroundColor: primaryGreen.withOpacity(0.5),
+                    backgroundColor: primaryPink,
+                    disabledBackgroundColor: primaryPink.withValues(alpha: 0.45),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -340,12 +349,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   GestureDetector(
                     onTap: () {
-                      Navigator.pop(context); // Or push LoginScreen if needed
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (context) => const LoginScreen()),
+                      );
                     },
                     child: const Text(
                       'Log in',
                       style: TextStyle(
-                        color: primaryGreen,
+                        color: primaryPink,
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
                       ),
@@ -388,11 +400,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: borderGrey, width: 1),
+        borderSide: const BorderSide(color: borderPink, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: primaryGreen, width: 1.5),
+        borderSide: const BorderSide(color: primaryPink, width: 1.5),
       ),
     );
   }
@@ -405,7 +417,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: lightGreyBg,
+        color: lightPinkBg,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -423,7 +435,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
+                            color: primaryPink.withValues(alpha: 0.12),
                             blurRadius: 4,
                             offset: const Offset(0, 2),
                           ),
@@ -436,7 +448,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      color: isSelected ? textDark : Colors.grey.shade600,
+                      color: isSelected ? primaryPink : Colors.grey.shade600,
                     ),
                   ),
                 ),

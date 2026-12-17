@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart';
 // Import signup_page.dart to navigate to your sign up screen
 import 'signup_page.dart';
+// Import caregiver_onboarding_screen.dart
+import '../caregiver_onboarding_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -20,6 +22,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+
+  // Custom pink theme colors (matching SignUpScreen)
+  static const Color primaryPink = Color(0xFFD86C88); // Warm rose pink
+  static const Color lightPinkBg = Color(0xFFFDF2F5); // Soft blush tint
+  static const Color borderPink = Color(0xFFF3C6D3); // Gentle pink border
+  static const Color textDark = Color(0xFF1F2937);
 
   @override
   void dispose() {
@@ -56,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // 2. Check and load the user's matching row from public.profiles
       final Map<String, dynamic>? profile = await supabase
           .from('profiles')
-          .select('id, full_name, status')
+          .select('id, full_name, role, status')
           .eq('id', user.id)
           .maybeSingle();
 
@@ -74,16 +82,50 @@ class _LoginScreenState extends State<LoginScreen> {
       final String displayName = (profile['full_name'] as String?)?.trim().isNotEmpty == true
           ? profile['full_name'] as String
           : 'there';
+      final String dbRole = (profile['role'] as String?) ?? 'parent';
       final String status = (profile['status'] as String?) ?? 'pregnant';
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Welcome back, $displayName ($status)!')),
-      );
+      // Verify selected role toggle matches the user's registered role
+      final bool isCaregiverSelected = _selectedRole == 'Caregiver';
+      if (isCaregiverSelected && dbRole != 'confinement_caregiver') {
+        await supabase.auth.signOut();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This account is registered as a Parent. Please log in as Parent.'),
+          ),
+        );
+        return;
+      }
+      if (!isCaregiverSelected && dbRole == 'confinement_caregiver') {
+        await supabase.auth.signOut();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This account is registered as a Caregiver. Please log in as Caregiver.'),
+          ),
+        );
+        return;
+      }
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const MainNavigation()),
-      );
+      // 3. Navigate based on role
+      if (dbRole == 'confinement_caregiver') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Welcome back, $displayName!')),
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const CaregiverOnboardingScreen()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Welcome back, $displayName ($status)!')),
+        );
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const MainNavigation()),
+        );
+      }
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -110,8 +152,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = const Color(0xFF6B8273); // Muted sage green
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -122,14 +162,25 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               // Logo & Title
               const SizedBox(height: 20),
-              Icon(Icons.favorite_rounded, size: 52, color: primaryColor),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: const BoxDecoration(
+                  color: lightPinkBg,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.favorite_rounded,
+                  size: 48,
+                  color: primaryPink,
+                ),
+              ),
               const SizedBox(height: 12),
               const Text(
                 'HiMommy!',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  color: textDark,
                 ),
               ),
               const SizedBox(height: 4),
@@ -150,9 +201,9 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: _buildRoleButton('Parent', primaryColor)),
+                  Expanded(child: _buildRoleButton('Parent')),
                   const SizedBox(width: 12),
-                  Expanded(child: _buildRoleButton('Caregiver', primaryColor)),
+                  Expanded(child: _buildRoleButton('Caregiver')),
                 ],
               ),
               const SizedBox(height: 28),
@@ -168,7 +219,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                        color: textDark,
                       ),
                     ),
                     SizedBox(height: 4),
@@ -186,27 +237,28 @@ class _LoginScreenState extends State<LoginScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Email address',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.black87),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: textDark),
                 ),
               ),
               const SizedBox(height: 6),
               TextField(
                 controller: _emailController,
+                cursorColor: primaryPink,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   hintText: 'maya@example.com',
                   suffixIcon: const Icon(Icons.mail_outline, color: Colors.grey),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
+                    borderSide: const BorderSide(color: borderPink),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
+                    borderSide: const BorderSide(color: borderPink),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: primaryColor),
+                    borderSide: const BorderSide(color: primaryPink, width: 1.5),
                   ),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 ),
@@ -218,12 +270,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Password',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.black87),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: textDark),
                 ),
               ),
               const SizedBox(height: 6),
               TextField(
                 controller: _passwordController,
+                cursorColor: primaryPink,
                 obscureText: _obscurePassword,
                 decoration: InputDecoration(
                   hintText: '••••••••••••',
@@ -240,15 +293,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
+                    borderSide: const BorderSide(color: borderPink),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
+                    borderSide: const BorderSide(color: borderPink),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: primaryColor),
+                    borderSide: const BorderSide(color: primaryPink, width: 1.5),
                   ),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 ),
@@ -266,7 +319,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: 24,
                         child: Checkbox(
                           value: _rememberMe,
-                          activeColor: primaryColor,
+                          activeColor: primaryPink,
+                          side: const BorderSide(color: borderPink, width: 1.5),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                           onChanged: (val) {
                             setState(() {
@@ -276,14 +330,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const Text('Remember me', style: TextStyle(fontSize: 13, color: Colors.black87)),
+                      const Text('Remember me', style: TextStyle(fontSize: 13, color: textDark)),
                     ],
                   ),
                   TextButton(
                     onPressed: () {},
-                    child: Text(
+                    child: const Text(
                       'Forgot password?',
-                      style: TextStyle(fontSize: 13, color: primaryColor, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 13, color: primaryPink, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -296,7 +350,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 height: 50,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
+                    backgroundColor: primaryPink,
+                    disabledBackgroundColor: primaryPink.withValues(alpha: 0.45),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -319,41 +374,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                 ),
               ),
-              const SizedBox(height: 24),
-
-              // Divider "or"
-              Row(
-                children: [
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Text('or', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                  ),
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // Continue with Apple Button
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.grey.shade300),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () {},
-                  icon: const Icon(Icons.apple, color: Colors.black, size: 22),
-                  label: const Text(
-                    'Continue with Apple',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.black87),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
 
               // Footer -> NAVIGATES TO SIGN UP PAGE
               Row(
@@ -367,9 +388,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         MaterialPageRoute(builder: (context) => const SignUpScreen()),
                       );
                     },
-                    child: Text(
+                    child: const Text(
                       'Create an account',
-                      style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
+                      style: TextStyle(color: primaryPink, fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ),
                 ],
@@ -394,7 +415,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildRoleButton(String role, Color primaryColor) {
+  Widget _buildRoleButton(String role) {
     bool isSelected = _selectedRole == role;
     return GestureDetector(
       onTap: () {
@@ -405,17 +426,17 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Container(
         height: 44,
         decoration: BoxDecoration(
-          color: isSelected ? primaryColor : Colors.white,
+          color: isSelected ? primaryPink : lightPinkBg,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? primaryColor : Colors.grey.shade300,
+            color: isSelected ? primaryPink : borderPink,
           ),
         ),
         alignment: Alignment.center,
         child: Text(
           role,
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.black87,
+            color: isSelected ? Colors.white : textDark,
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
