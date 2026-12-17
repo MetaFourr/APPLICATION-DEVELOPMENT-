@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; // moved up here
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'screens/newborn_care_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'screens/login_page.dart';
-import 'screens/community_post.dart';
+import 'screens/community_screen.dart';
 import 'screens/pregnancy_track.dart';
 import 'screens/account_screen.dart';
 
-final supabase = Supabase.instance.client; // moved up here too
+SupabaseClient get supabase => Supabase.instance.client;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
-    url: 'https://xyphkqcvjbubjfqiwlgx.supabase.co',        // your real project URL
-    publishableKey: 'sb_publishable_c0fNIzCqjG-raUj0l4tfcw_0tE3wZRU'  // your real key
+    url: 'https://xyphkqcvjbubjfqiwlgx.supabase.co',
+    publishableKey: 'sb_publishable_c0fNIzCqjG-raUj0l4tfcw_0tE3wZRU',
   );
   runApp(const MyApp());
 }
@@ -28,6 +28,7 @@ class MyApp extends StatelessWidget {
       title: 'HiMommy!',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFFBFBFB),
         fontFamily: 'Roboto',
         colorScheme: ColorScheme.fromSeed(
@@ -35,13 +36,11 @@ class MyApp extends StatelessWidget {
           primary: const Color(0xFF5B7566),
         ),
       ),
-      // Set initial route to Login screen
       home: const LoginScreen(),
     );
   }
 }
 
-// Navigation Shell holding all main screens
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
 
@@ -52,7 +51,6 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
 
-  // List of screens matching the BottomNavigationBar items
   final List<Widget> _screens = const [
     DashboardScreen(),
     PregnancyTrackScreen(),
@@ -69,7 +67,8 @@ class _MainNavigationState extends State<MainNavigation> {
         children: _screens,
       ),
       bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed, // Required when having 4+ tabs
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: Colors.white,
         currentIndex: _currentIndex,
         onTap: (index) {
           setState(() {
@@ -92,7 +91,7 @@ class _MainNavigationState extends State<MainNavigation> {
             label: 'Newborn Care',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.forum_outlined),
+            icon: Icon(Icons.forum_rounded),
             label: 'Community',
           ),
           BottomNavigationBarItem(
