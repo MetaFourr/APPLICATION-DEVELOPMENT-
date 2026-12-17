@@ -5,7 +5,7 @@ import '../main.dart';
 // Import signup_page.dart to navigate to your sign up screen
 import 'signup_page.dart';
 // Import caregiver_onboarding_screen.dart
-import '../caregiver_onboarding_screen.dart';
+import '../dashboard/caregiver_dashboard_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -82,7 +82,15 @@ class _LoginScreenState extends State<LoginScreen> {
       final String displayName = (profile['full_name'] as String?)?.trim().isNotEmpty == true
           ? profile['full_name'] as String
           : 'there';
-      final String dbRole = (profile['role'] as String?) ?? 'parent';
+
+      // Check profile['role'] first, then fall back to Auth userMetadata['role']
+      final String dbRole =
+          (profile['role'] as String?)?.trim().isNotEmpty == true
+              ? (profile['role'] as String).trim()
+              : ((user.userMetadata?['role'] as String?)?.trim().isNotEmpty == true
+                  ? (user.userMetadata!['role'] as String).trim()
+                  : 'parent');
+
       final String status = (profile['status'] as String?) ?? 'pregnant';
 
       // Verify selected role toggle matches the user's registered role
@@ -115,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const CaregiverOnboardingScreen()),
+          MaterialPageRoute(builder: (context) => const CaregiverDashboardScreen()),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
