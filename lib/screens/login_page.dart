@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart'; // Accesses `supabase` and `MainNavigation`
+import '../dashboard/caregiver_dashboard_screen.dart'; 
 import 'signup_page.dart';
 import 'caregiver/caregiver_onboarding_screen.dart';
 
@@ -19,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   // State variables
   bool _obscurePassword = true;
   bool _isLoading = false;
+  int _selectedRoleIndex = 0; // 0: Parent, 1: Confinement caregiver
 
   // Custom pink theme colors (matching signup_page.dart)
   static const Color primaryPink = Color(0xFFD86C88); // Warm rose pink
@@ -31,6 +33,10 @@ class _LoginScreenState extends State<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  String get _selectedRole {
+    return _selectedRoleIndex == 0 ? 'parent' : 'confinement_caregiver';
   }
 
   Future<void> _handleLogin() async {
@@ -68,17 +74,42 @@ class _LoginScreenState extends State<LoginScreen> {
 
         if (!mounted) return;
 
-        if (role == 'confinement_caregiver' &&
-            verificationStatus == 'in_review') {
-          // Unverified caregiver -> go to checklist / waiting screen
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const GetReadyToCareScreen(),
+        // Make sure the selected toggle matches the account's actual role
+        if (role != _selectedRole) {
+          await supabase.auth.signOut();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                role == 'confinement_caregiver'
+                    ? 'This account is a Caregiver account. Please switch the toggle to Confinement caregiver.'
+                    : 'This account is a Parent account. Please switch the toggle to Parent.',
+              ),
             ),
           );
+          return;
+        }
+
+        if (role == 'confinement_caregiver') {
+          if (verificationStatus == 'approved') {
+            // Approved caregiver -> Caregiver Dashboard
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const CaregiverDashboardScreen(),
+              ),
+            );
+          } else {
+            // Unverified / in_review caregiver -> Onboarding Checklist
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const GetReadyToCareScreen(),
+              ),
+            );
+          }
         } else {
-          // Parent OR approved caregiver -> go to main app
+          // Parent -> Parent main app / dashboard
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -178,6 +209,21 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
 
               const SizedBox(height: 24),
+
+              // Role Toggle
+              _buildInputLabel('Log in as'),
+              const SizedBox(height: 8),
+              _buildSegmentedToggle(
+                options: ['Parent', 'Confinement caregiver'],
+                selectedIndex: _selectedRoleIndex,
+                onSelect: (index) {
+                  setState(() {
+                    _selectedRoleIndex = index;
+                  });
+                },
+              ),
+
+              const SizedBox(height: 18),
 
               // Email address input
               _buildInputLabel('Email address'),
@@ -323,6 +369,57 @@ class _LoginScreenState extends State<LoginScreen> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: const BorderSide(color: primaryPink, width: 1.5),
+      ),
+    );
+  }
+
+  Widget _buildSegmentedToggle({
+    required List<String> options,
+    required int selectedIndex,
+    required Function(int) onSelect,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: lightPinkBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: List.generate(options.length, (index) {
+          final isSelected = selectedIndex == index;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => onSelect(index),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: primaryPink.withValues(alpha: 0.12),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : [],
+                ),
+                child: Center(
+                  child: Text(
+                    options[index],
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      color: isSelected ? primaryPink : Colors.grey.shade600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
       ),
     );
   }
