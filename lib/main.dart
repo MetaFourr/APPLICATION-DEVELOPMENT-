@@ -53,7 +53,7 @@ class _MainNavigationState extends State<MainNavigation> {
 
   final List<Widget> _screens = const [
     DashboardScreen(),
-    PregnancyTrackScreen(),
+    PregnancyTrackingScreen(),
     NewbornCareScreen(),
     CommunityScreen(),
     AccountScreen(), // Added AccountScreen at Index 3
