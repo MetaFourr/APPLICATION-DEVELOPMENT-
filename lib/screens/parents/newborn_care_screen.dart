@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../models/lesson_model.dart';
+import '../../models/lesson_model.dart';
 import 'tutorial_detail_screen.dart';
 
 class NewbornCareScreen extends StatefulWidget {

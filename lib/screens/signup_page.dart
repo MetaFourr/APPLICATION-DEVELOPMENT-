@@ -14,10 +14,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
   // Form controllers
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _mobileController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   // State variables
   bool _obscurePassword = true;
+  bool _obscureConfirmPassword = true;
   bool _isLoading = false;
   int _selectedRoleIndex = 0; // 0: Parent, 1: Confinement caregiver
   int _selectedStatusIndex = 0; // 0: Expecting ('pregnant'), 1: A new parent ('postpartum')
@@ -33,23 +36,29 @@ class _SignUpScreenState extends State<SignUpScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _mobileController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
+
+  bool get _isCaregiver => _selectedRoleIndex == 1;
 
   String get _selectedRole {
     return _selectedRoleIndex == 0 ? 'parent' : 'confinement_caregiver';
   }
 
   String get _selectedStatus {
-    if (_selectedRoleIndex != 0) return 'pregnant';
+    if (_isCaregiver) return 'pregnant';
     return _selectedStatusIndex == 0 ? 'pregnant' : 'postpartum';
   }
 
   Future<void> _handleSignUp() async {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
+    final mobile = _mobileController.text.trim();
     final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
     if (name.isEmpty || email.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -58,9 +67,23 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
 
+    if (_isCaregiver && mobile.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your mobile number.')),
+      );
+      return;
+    }
+
     if (password.length < 8) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Password must be at least 8 characters.')),
+      );
+      return;
+    }
+
+    if (_isCaregiver && password != confirmPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Passwords do not match.')),
       );
       return;
     }
@@ -77,6 +100,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           'full_name': name,
           'role': _selectedRole,
           'status': _selectedStatus,
+          if (_isCaregiver) 'phone': mobile,
         },
       );
 
@@ -175,9 +199,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Choose your role and create your free HiMommy!\naccount.',
-                style: TextStyle(
+              Text(
+                _isCaregiver
+                    ? 'Join HiMommy! as a confinement caregiver.'
+                    : 'Choose your role and create your free HiMommy!\naccount.',
+                style: const TextStyle(
                   fontSize: 14,
                   color: Colors.grey,
                   height: 1.3,
@@ -186,13 +212,30 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
               const SizedBox(height: 24),
 
+              // Account role toggle
+              _buildInputLabel('Account role'),
+              const SizedBox(height: 8),
+              _buildSegmentedToggle(
+                options: ['Parent', 'Confinement caregiver'],
+                selectedIndex: _selectedRoleIndex,
+                onSelect: (index) {
+                  setState(() {
+                    _selectedRoleIndex = index;
+                  });
+                },
+              ),
+
+              const SizedBox(height: 18),
+
               // Your name input
-              _buildInputLabel('Your name'),
+              _buildInputLabel(_isCaregiver ? 'Full name · as on your ID' : 'Your name'),
               const SizedBox(height: 6),
               TextField(
                 controller: _nameController,
                 cursorColor: primaryPink,
-                decoration: _inputDecoration(hintText: 'Maya Tan'),
+                decoration: _inputDecoration(
+                  hintText: _isCaregiver ? 'Amelia Wong' : 'Maya Tan',
+                ),
               ),
 
               const SizedBox(height: 16),
@@ -205,10 +248,26 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 cursorColor: primaryPink,
                 keyboardType: TextInputType.emailAddress,
                 decoration: _inputDecoration(
-                  hintText: 'maya@example.com',
+                  hintText: _isCaregiver ? 'amelia@example.com' : 'maya@example.com',
                   suffixIcon: const Icon(Icons.mail_outline, color: Colors.grey, size: 20),
                 ),
               ),
+
+              // Mobile number input (Caregiver only)
+              if (_isCaregiver) ...[
+                const SizedBox(height: 16),
+                _buildInputLabel('Mobile number'),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _mobileController,
+                  cursorColor: primaryPink,
+                  keyboardType: TextInputType.phone,
+                  decoration: _inputDecoration(
+                    hintText: '+60 12 345 6789',
+                    suffixIcon: const Icon(Icons.phone_outlined, color: Colors.grey, size: 20),
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 16),
 
@@ -236,25 +295,39 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
               ),
 
-              const SizedBox(height: 18),
-
-              // Account role toggle
-              _buildInputLabel('Account role'),
-              const SizedBox(height: 8),
-              _buildSegmentedToggle(
-                options: ['Parent', 'Confinement caregiver'],
-                selectedIndex: _selectedRoleIndex,
-                onSelect: (index) {
-                  setState(() {
-                    _selectedRoleIndex = index;
-                  });
-                },
-              ),
+              // Confirm password input (Caregiver only)
+              if (_isCaregiver) ...[
+                const SizedBox(height: 16),
+                _buildInputLabel('Confirm password'),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _confirmPasswordController,
+                  cursorColor: primaryPink,
+                  obscureText: _obscureConfirmPassword,
+                  decoration: _inputDecoration(
+                    hintText: 'Re-enter your password',
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscureConfirmPassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: Colors.grey,
+                        size: 20,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _obscureConfirmPassword = !_obscureConfirmPassword;
+                        });
+                      },
+                    ),
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 18),
 
               // Dynamic Status toggle (Shows only if role is Parent)
-              if (_selectedRoleIndex == 0) ...[
+              if (!_isCaregiver) ...[
                 _buildInputLabel('I am currently...'),
                 const SizedBox(height: 8),
                 _buildSegmentedToggle(
@@ -271,6 +344,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
               // Terms and Privacy Checkbox
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
                     width: 24,
@@ -290,17 +364,71 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'I agree to the Terms of Use and Privacy Policy.',
-                      style: TextStyle(
+                      _isCaregiver
+                          ? 'I agree to the Terms of Use, Privacy Policy and Caregiver Code of Conduct.'
+                          : 'I agree to the Terms of Use and Privacy Policy.',
+                      style: const TextStyle(
                         fontSize: 13,
                         color: Colors.grey,
+                        height: 1.3,
                       ),
                     ),
                   ),
                 ],
               ),
+
+              // Verification info box (Caregiver only)
+              if (_isCaregiver) ...[
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: lightPinkBg,
+                    border: Border.all(color: borderPink),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(top: 1),
+                        child: Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: primaryPink,
+                        ),
+                      ),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Next: verify your account',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: textDark,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Confirm your email and mobile number, then submit identity, training and reference details. Approval is required before accepting work.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 24),
 
@@ -326,9 +454,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text(
-                          'Create account',
-                          style: TextStyle(
+                      : Text(
+                          _isCaregiver ? 'Create account & verify contact' : 'Create account',
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
