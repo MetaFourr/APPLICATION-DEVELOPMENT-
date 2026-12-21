@@ -149,19 +149,6 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: Colors.white,
-        indicatorColor: _pinkSoft,
-        selectedIndex: 0,
-        onDestinationSelected: (i) => _todo('Tab ${i + 1}'),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Learn'),
-          NavigationDestination(icon: Icon(Icons.favorite_border), label: 'Care'),
-          NavigationDestination(icon: Icon(Icons.forum_outlined), label: 'Community'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
-        ],
-      ),
     );
   }
 
