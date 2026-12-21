@@ -1,8 +1,8 @@
 // Home Dashboard Screen - MetaFour Caregiver & Parent App
 import 'package:flutter/material.dart';
 import 'dashboard_widgets.dart'; // Imports your separate widget components
-import '../screens/baby_development_screen.dart';
-import '../screens/caregiver_marketplace.dart';
+import '../screens/parents/baby_development_screen.dart';
+import '../screens/caregiver/caregiver_marketplace.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({Key? key}) : super(key: key);
