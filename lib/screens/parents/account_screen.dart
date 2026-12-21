@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../main.dart';
-import 'widget/add_baby_sheet.dart';
-import 'login_page.dart';
-import 'theme/app_color.dart';
+import '../../main.dart';
+import '../widget/add_baby_sheet.dart';
+import '../login_page.dart';
+import '../theme/app_color.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});

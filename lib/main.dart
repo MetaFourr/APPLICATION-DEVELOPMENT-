@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'screens/newborn_care_screen.dart';
+import 'screens/parents/newborn_care_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'screens/login_page.dart';
-import 'screens/community_screen.dart';
-import 'screens/pregnancy_track.dart';
-import 'screens/account_screen.dart';
+import 'screens/parents/community_screen.dart';
+import 'screens/parents/pregnancy_track.dart';
+import 'screens/parents/account_screen.dart';
 
 SupabaseClient get supabase => Supabase.instance.client;
 

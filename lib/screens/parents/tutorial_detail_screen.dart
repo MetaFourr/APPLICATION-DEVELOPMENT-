@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../models/lesson_model.dart';
+import '../../models/lesson_model.dart';
 
 class TutorialDetailScreen extends StatefulWidget {
   final Lesson lesson;
