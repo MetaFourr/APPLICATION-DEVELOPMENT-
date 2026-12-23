@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../main.dart';
 import '../widget/add_baby_sheet.dart';
-import '../login_page.dart';
 import '../theme/app_color.dart';
+import '../theme/app_language.dart';
+import 'account_pages.dart';
+import '../login_page.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -19,7 +21,7 @@ class _AccountScreenState extends State<AccountScreen> {
   String? _avatarUrl;
   String _status = 'pregnant'; // 'trying', 'pregnant', 'postpartum'
   String _dueDate = '21 Feb 2027';
-  String _selectedLanguage = 'English';
+  String get _selectedLanguage => languageNames[appLocale.value.languageCode]!;
   bool _notificationsEnabled = true;
   bool _isLoadingProfile = true;
   bool _isUploadingAvatar = false;
@@ -371,102 +373,493 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  String get _initials {
-    final parts = _userName.trim().split(RegExp(r'\s+'));
-    if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
-      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    }
-    return _userName.isNotEmpty ? _userName[0].toUpperCase() : 'U';
-  }
-
-  String get _mumStageLabel => switch (_status) {
-        'trying' => 'Mum journey · Trying to conceive',
-        'postpartum' => 'Mum journey · Postpartum & recovery',
-        _ => 'Mum journey · Expecting (Due $_dueDate)',
-      };
-
-  void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppColor.primaryPink,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 2),
+  // Small reusable bottom-sheet handle.
+  Widget _sheetHandle() {
+    return Center(
+      child: Container(
+        width: 42,
+        height: 5,
+        decoration: BoxDecoration(
+          color: AppColor.borderColor,
+          borderRadius: BorderRadius.circular(20),
+        ),
       ),
     );
   }
 
-  Widget _sheetHandle() => Center(
-        child: Container(
-          width: 40,
-          height: 4,
-          decoration: BoxDecoration(
-            color: AppColor.borderColor,
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-      );
+  // Reusable icon badge for menu items.
+  Widget _buildIconBadge(IconData icon, Color background, Color foreground) {
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Icon(icon, color: foreground, size: 21),
+    );
+  }
 
-  Widget _buildProfileAvatar({double size = 58}) {
-    return GestureDetector(
-      onTap: _isUploadingAvatar ? null : _openAvatarSourceSheet,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: size,
-            height: size,
-            decoration: const BoxDecoration(
-              gradient: AppColor.avatarGradient,
-              shape: BoxShape.circle,
-            ),
-            child: ClipOval(
-              child: _isUploadingAvatar
-                  ? const Center(
-                      child: SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: Colors.white),
-                      ),
-                    )
-                  : (_avatarUrl != null
-                      ? Image.network(
-                          _avatarUrl!,
-                          width: size,
-                          height: size,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Center(
-                            child: Text(_initials,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 18,
-                                    color: Colors.white)),
-                          ),
-                        )
-                      : Center(
-                          child: Text(_initials,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                  color: Colors.white)),
-                        )),
-            ),
-          ),
-          Positioned(
-            right: -2,
-            bottom: -2,
-            child: Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: AppColor.primaryPink,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
+  void _showSnack(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColor.textPrimary,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
+  }
+
+  String _statusLabel(String status) {
+    switch (status.toLowerCase()) {
+      case 'trying':
+        return 'Trying to conceive';
+      case 'pregnant':
+        return 'Pregnant';
+      case 'postpartum':
+        return 'Postpartum';
+      default:
+        return status;
+    }
+  }
+
+  Future<void> _editProfileDialog() async {
+    final nameController = TextEditingController(text: _userName);
+    String selectedStatus = _status;
+    String selectedDueDate = _dueDate;
+
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: AppColor.cardColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
               ),
-              child: const Icon(Icons.camera_alt_rounded,
-                  size: 11, color: Colors.white),
+              title: const Text(
+                'Edit Profile',
+                style: TextStyle(
+                  color: AppColor.textPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Your name',
+                      style: TextStyle(
+                        color: AppColor.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    TextField(
+                      controller: nameController,
+                      decoration: InputDecoration(
+                        hintText: 'Enter your name',
+                        filled: true,
+                        fillColor: AppColor.softPink,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Your current stage',
+                      style: TextStyle(
+                        color: AppColor.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    DropdownButtonFormField<String>(
+                      initialValue: ['trying', 'pregnant', 'postpartum']
+                              .contains(selectedStatus)
+                          ? selectedStatus
+                          : 'pregnant',
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: AppColor.softPink,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'trying',
+                          child: Text('Trying to conceive'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'pregnant',
+                          child: Text('Pregnant'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'postpartum',
+                          child: Text('Postpartum'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => selectedStatus = value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Due date / date',
+                      style: TextStyle(
+                        color: AppColor.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: DateTime.now().add(
+                            const Duration(days: 180),
+                          ),
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime(2100),
+                        );
+
+                        if (picked != null) {
+                          setDialogState(() {
+                            selectedDueDate =
+                                '${picked.day.toString().padLeft(2, '0')} '
+                                '${_monthName(picked.month)} ${picked.year}';
+                          });
+                        }
+                      },
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 15,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColor.softPink,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.calendar_month_rounded,
+                              color: AppColor.primaryPink,
+                              size: 19,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                selectedDueDate,
+                                style: const TextStyle(
+                                  color: AppColor.textPrimary,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: AppColor.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: AppColor.textSecondary),
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColor.primaryPink,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    final newName = nameController.text.trim();
+
+                    if (newName.isEmpty) {
+                      _showSnack('Please enter your name.');
+                      return;
+                    }
+
+                    Navigator.pop(dialogContext);
+                    await _updateProfileInDatabase(
+                      newName,
+                      selectedStatus,
+                      selectedDueDate,
+                    );
+                  },
+                  child: const Text('Save Changes'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    nameController.dispose();
+  }
+
+  String _monthName(int month) {
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    return months[month - 1];
+  }
+
+  Future<void> _showAddBabyDialog() async {
+    final nameController = TextEditingController();
+    final weightController = TextEditingController();
+    DateTime selectedDate = DateTime.now();
+    String selectedGender = 'Not specified';
+
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: AppColor.cardColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              title: const Text(
+                'Add Baby',
+                style: TextStyle(
+                  color: AppColor.textPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Baby name',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedGender,
+                      decoration: const InputDecoration(labelText: 'Gender'),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'Not specified',
+                          child: Text('Not specified'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Male',
+                          child: Text('Male'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Female',
+                          child: Text('Female'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => selectedGender = value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: weightController,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Birth weight (kg)',
+                        hintText: 'Optional',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.calendar_month_rounded,
+                        color: AppColor.primaryPink,
+                      ),
+                      title: const Text('Date of birth'),
+                      subtitle: Text(
+                        '${selectedDate.day} ${_monthName(selectedDate.month)} '
+                        '${selectedDate.year}',
+                      ),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime.now(),
+                        );
+                        if (picked != null) {
+                          setDialogState(() => selectedDate = picked);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColor.primaryPink,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    final user = supabase.auth.currentUser;
+                    final babyName = nameController.text.trim();
+                    final weightText = weightController.text.trim();
+                    final weight = double.tryParse(weightText);
+
+                    if (user == null) {
+                      _showSnack('Please sign in first.');
+                      return;
+                    }
+                    if (babyName.isEmpty) {
+                      _showSnack('Please enter the baby name.');
+                      return;
+                    }
+                    if (weightText.isNotEmpty &&
+                        (weight == null || weight <= 0)) {
+                      _showSnack('Please enter a valid birth weight.');
+                      return;
+                    }
+
+                    Navigator.pop(dialogContext);
+
+                    try {
+                      final newBaby = <String, dynamic>{
+                        'user_id': user.id,
+                        'name': babyName,
+                        'date_of_birth':
+                            '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}',
+                        'gender': selectedGender == 'Not specified'
+                            ? null
+                            : selectedGender,
+                        'birth_weight_kg': weight,
+                      };
+
+                      await supabase.from('babies').insert(newBaby);
+                      await _loadUserAndBabies();
+
+                      if (mounted) {
+                        _showSnack('Baby information added successfully!');
+                      }
+                    } on PostgrestException catch (e) {
+                      if (mounted) {
+                        _showErrorPopup('Could Not Add Baby', e.message);
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        _showErrorPopup('Unexpected Error', '$e');
+                      }
+                    }
+                  },
+                  child: const Text('Add Baby'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    nameController.dispose();
+    weightController.dispose();
+  }
+
+  Widget _buildBabyCard(Map<String, dynamic> baby) {
+    final name = baby['name']?.toString() ?? 'Baby';
+    final dob = baby['date_of_birth']?.toString() ?? '';
+    final gender = baby['gender']?.toString() ?? 'Not specified';
+    final weight = baby['birth_weight_kg'];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColor.cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColor.borderColor),
+      ),
+      child: Row(
+        children: [
+          _buildIconBadge(
+            Icons.child_care_rounded,
+            AppColor.softPink,
+            AppColor.primaryPink,
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColor.textPrimary,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Date of birth: ${dob.isEmpty ? 'Not provided' : dob}',
+                  style: const TextStyle(
+                    color: AppColor.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Gender: $gender'
+                  '${weight == null ? '' : '  •  Birth weight: $weight kg'}',
+                  style: const TextStyle(
+                    color: AppColor.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -474,642 +867,448 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  void _openEditProfileSheet() {
-    final nameController = TextEditingController(text: _userName);
-    final emailController = TextEditingController(text: _userEmail);
-    final dueController = TextEditingController(text: _dueDate);
-    String selectedStatus = _status;
-    bool isSaving = false;
-
-    const stageOptions = [
-      {'value': 'trying', 'label': 'Trying to conceive'},
-      {'value': 'pregnant', 'label': 'Expecting'},
-      {'value': 'postpartum', 'label': 'Postpartum & recovery'},
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColor.cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (_, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _sheetHandle(),
-                const SizedBox(height: 18),
-                const Text('Edit Profile',
-                    style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColor.textPrimary)),
-                const SizedBox(height: 14),
-                Center(
-                  child: Column(
-                    children: [
-                      _buildProfileAvatar(size: 74),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _openAvatarSourceSheet();
-                        },
-                        child: const Text(
-                          'Change profile photo (JPG/PNG only)',
-                          style: TextStyle(
-                              color: AppColor.primaryPink,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                TextField(
-                  controller: nameController,
-                  decoration: InputDecoration(
-                    labelText: 'Full Name',
-                    filled: true,
-                    fillColor: AppColor.bgColor,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: AppColor.borderColor)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: emailController,
-                  readOnly: true,
-                  decoration: InputDecoration(
-                    labelText: 'Email Address',
-                    filled: true,
-                    fillColor: AppColor.bgColor,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide:
-                            const BorderSide(color: AppColor.borderColor)),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text('Maternal Stage',
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColor.textPrimary)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: stageOptions.map((option) {
-                    final isSelected = selectedStatus == option['value'];
-                    return ChoiceChip(
-                      label: Text(option['label']!),
-                      selected: isSelected,
-                      selectedColor: AppColor.primaryPink,
-                      backgroundColor: AppColor.softPink,
-                      labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : AppColor.primaryPink,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: BorderSide(
-                            color: isSelected
-                                ? AppColor.primaryPink
-                                : AppColor.borderColor),
-                      ),
-                      onSelected: (_) =>
-                          setModalState(() => selectedStatus = option['value']!),
-                    );
-                  }).toList(),
-                ),
-                if (selectedStatus == 'pregnant') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: dueController,
-                    decoration: InputDecoration(
-                      labelText: 'Estimated Due Date',
-                      filled: true,
-                      fillColor: AppColor.bgColor,
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide:
-                              const BorderSide(color: AppColor.borderColor)),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: isSaving
-                        ? null
-                        : () async {
-                            final updatedName = nameController.text.trim();
-                            if (updatedName.isEmpty) {
-                              _showErrorPopup(
-                                  'Name Required', 'Name cannot be empty.');
-                              return;
-                            }
-                            setModalState(() => isSaving = true);
-                            await _updateProfileInDatabase(
-                              updatedName,
-                              selectedStatus,
-                              dueController.text.trim(),
-                            );
-                            if (!ctx.mounted) return;
-                            Navigator.pop(ctx);
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColor.primaryPink,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: isSaving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Text('Save Changes',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 15)),
-                  ),
-                ),
-              ],
-            ),
-          ),
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 10),
+      child: Text(
+        title,
+        style: const TextStyle(
+          color: AppColor.textPrimary,
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
         ),
       ),
     );
   }
 
-  void _openLanguageSheet() {
-    const languages = ['English', 'Bahasa Melayu', '中文 (Mandarin)'];
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColor.cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+  Widget _buildMenuTile({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    required VoidCallback onTap,
+    Color? iconBackground,
+    Color? iconForeground,
+    Widget? trailing,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      decoration: BoxDecoration(
+        color: AppColor.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColor.borderColor),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Choose Language',
-                style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: AppColor.textPrimary)),
-            const SizedBox(height: 12),
-            ...languages.map((lang) {
-              final isSelected = _selectedLanguage == lang;
-              return ListTile(
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                tileColor: isSelected ? AppColor.softPink : Colors.transparent,
-                title: Text(lang,
-                    style: TextStyle(
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected
-                            ? AppColor.primaryPink
-                            : AppColor.textPrimary)),
-                trailing: isSelected
-                    ? const Icon(Icons.check_circle,
-                        color: AppColor.primaryPink)
-                    : null,
-                onTap: () {
-                  setState(() => _selectedLanguage = lang);
-                  Navigator.pop(ctx);
-                  _showSnack('Language changed to $lang');
-                },
-              );
-            }),
-          ],
+      child: ListTile(
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 13, vertical: 3),
+        leading: _buildIconBadge(
+          icon,
+          iconBackground ?? AppColor.softPink,
+          iconForeground ?? AppColor.primaryPink,
         ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: AppColor.textPrimary,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle,
+                style: const TextStyle(
+                  color: AppColor.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+        trailing: trailing ??
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColor.textSecondary,
+            ),
+        onTap: onTap,
       ),
     );
+  }
+
+  Future<void> _confirmSignOut() async {
+    final shouldSignOut = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColor.cardColor,
+        title: const Text('Log Out?'),
+        content: const Text('Are you sure you want to log out of your account?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColor.primaryPink,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Log Out'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldSignOut != true) return;
+
+    try {
+      await supabase.auth.signOut();
+      if (!mounted) return;
+      if (!mounted) return;
+
+      // Remove every authenticated page from the navigation stack
+      // and return directly to the app's actual login screen.
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => const LoginScreen(),
+        ),
+        (route) => false,
+      );
+    } catch (e) {
+      if (mounted) {
+        _showErrorPopup('Could Not Log Out', '$e');
+      }
+    }
+  }
+
+  void _openAccountPage(Widget page) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => page),
+    );
+  }
+
+  Future<void> _showLanguageDialog() async {
+    final selectedCode = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text(
+          'Choose language',
+          style: TextStyle(color: AppColor.textPrimary),
+        ),
+        backgroundColor: AppColor.cardColor,
+        children: languageNames.entries.map((entry) {
+          return SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, entry.key),
+            child: Row(
+              children: [
+                Expanded(child: Text(entry.value)),
+                if (entry.key == appLocale.value.languageCode)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppColor.primaryPink,
+                  ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+
+    if (selectedCode == null || !mounted) return;
+
+    appLocale.value = Locale(selectedCode);
+    setState(() {});
+    _showSnack('Language changed to ${languageNames[selectedCode] ?? selectedCode}.');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColor.bgColor,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      appBar: AppBar(
+        backgroundColor: AppColor.bgColor,
+        elevation: 0,
+        centerTitle: false,
+        title: const Text(
+          'My Account',
+          style: TextStyle(
+            color: AppColor.textPrimary,
+            fontSize: 21,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      body: _isLoadingProfile
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: AppColor.primaryPink,
+              ),
+            )
+          : RefreshIndicator(
+              color: AppColor.primaryPink,
+              onRefresh: _loadUserAndBabies,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
                 children: [
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('PROFILE & SETTINGS',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.4,
-                              color: AppColor.primaryPink)),
-                      SizedBox(height: 4),
-                      Text('Your account',
-                          style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: AppColor.textPrimary)),
-                    ],
-                  ),
                   Container(
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: AppColor.cardColor,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(22),
                       border: Border.all(color: AppColor.borderColor),
                     ),
-                    child: IconButton(
-                      icon: const Icon(Icons.tune_rounded,
-                          color: AppColor.primaryPink, size: 20),
-                      onPressed: () =>
-                          _showSnack('Appearance & theme preferences'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: AppColor.profileCardGradient,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppColor.borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                    child: Row(
                       children: [
-                        _buildProfileAvatar(size: 58),
-                        const SizedBox(width: 14),
+                        Stack(
+                          children: [
+                            CircleAvatar(
+                              radius: 34,
+                              backgroundColor: AppColor.softPink,
+                              backgroundImage: _avatarUrl == null
+                                  ? null
+                                  : NetworkImage(_avatarUrl!),
+                              child: _avatarUrl == null
+                                  ? const Icon(
+                                      Icons.person_rounded,
+                                      color: AppColor.primaryPink,
+                                      size: 36,
+                                    )
+                                  : null,
+                            ),
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: InkWell(
+                                onTap: _openAvatarSourceSheet,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: const BoxDecoration(
+                                    color: AppColor.primaryPink,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: _isUploadingAvatar
+                                      ? const SizedBox(
+                                          width: 13,
+                                          height: 13,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.camera_alt_rounded,
+                                          color: Colors.white,
+                                          size: 14,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: 15),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(_isLoadingProfile ? 'Loading...' : _userName,
+                              Text(
+                                _userName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColor.textPrimary,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _userEmail,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColor.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 7),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColor.softPink,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  _statusLabel(_status),
                                   style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColor.textPrimary)),
-                              const SizedBox(height: 2),
-                              Text(_userEmail,
-                                  style: const TextStyle(
-                                      fontSize: 13,
-                                      color: AppColor.textSecondary)),
+                                    color: AppColor.primaryPink,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                        InkWell(
-                          onTap: _openEditProfileSheet,
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 7),
-                            decoration: BoxDecoration(
-                                color: AppColor.softPink,
-                                borderRadius: BorderRadius.circular(20)),
-                            child: const Text('Edit',
-                                style: TextStyle(
-                                    color: AppColor.primaryPink,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13)),
+                        IconButton(
+                          tooltip: 'Edit profile',
+                          onPressed: _editProfileDialog,
+                          icon: const Icon(
+                            Icons.edit_rounded,
+                            color: AppColor.primaryPink,
                           ),
                         ),
                       ],
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 14.0),
-                      child: Divider(color: AppColor.borderColor, height: 1),
-                    ),
+                  ),
+
+                  _buildSectionTitle('My Baby / Babies'),
+                  if (_babies.isEmpty)
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(14),
+                        color: AppColor.cardColor,
+                        borderRadius: BorderRadius.circular(18),
                         border: Border.all(color: AppColor.borderColor),
                       ),
-                      child: Column(
+                      child: const Column(
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: const BoxDecoration(
-                                    color: AppColor.softPink,
-                                    shape: BoxShape.circle),
-                                child: const Icon(Icons.favorite_rounded,
-                                    color: AppColor.primaryPink, size: 20),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(_mumStageLabel,
-                                        style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                            color: AppColor.textPrimary)),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _babies.isEmpty
-                                          ? 'Optional: add a baby profile when ready'
-                                          : '${_babies.length} baby profile(s) linked',
-                                      style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColor.textSecondary),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: () => showAddBabySheet(
-                                  context,
-                                  onSaved: _loadUserAndBabies,
-                                  onSuccess: _showSuccessPopup,
-                                  onError: _showErrorPopup,
-                                ),
-                                icon: const Icon(Icons.add_rounded,
-                                    size: 16, color: AppColor.primaryPink),
-                                label: const Text('Add baby',
-                                    style: TextStyle(
-                                        color: AppColor.primaryPink,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12)),
-                              ),
-                            ],
+                          Icon(
+                            Icons.child_friendly_rounded,
+                            color: AppColor.primaryPink,
+                            size: 35,
                           ),
-                          if (_babies.isNotEmpty) ...[
-                            const Divider(
-                                color: AppColor.borderColor, height: 16),
-                            ..._babies.map((baby) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.child_care_rounded,
-                                          size: 16, color: AppColor.primaryPink),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          '${baby['name'] ?? ''} · Born ${baby['date_of_birth'] ?? ''}',
-                                          style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColor.textPrimary),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text('Settings',
-                  style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColor.textPrimary)),
-              const SizedBox(height: 12),
-              _cardWrapper(
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
-                      child: Row(
-                        children: [
-                          _buildIconBadge(
-                              Icons.notifications_active_outlined,
-                              AppColor.softPink,
-                              AppColor.primaryPink),
-                          const SizedBox(width: 14),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Notifications',
-                                    style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColor.textPrimary)),
-                                SizedBox(height: 2),
-                                Text('Appointments & community updates',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        color: AppColor.textSecondary)),
-                              ],
+                          SizedBox(height: 8),
+                          Text(
+                            'No baby information yet',
+                            style: TextStyle(
+                              color: AppColor.textPrimary,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          Column(
-                            children: [
-                              SizedBox(
-                                height: 28,
-                                child: Switch(
-                                  value: _notificationsEnabled,
-                                  activeThumbColor: Colors.white,
-                                  activeTrackColor: AppColor.primaryPink,
-                                  onChanged: (val) => setState(
-                                      () => _notificationsEnabled = val),
-                                ),
-                              ),
-                              Text(
-                                _notificationsEnabled ? 'On' : 'Off',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: _notificationsEnabled
-                                      ? AppColor.primaryPink
-                                      : AppColor.textSecondary,
-                                ),
-                              ),
-                            ],
+                          SizedBox(height: 4),
+                          Text(
+                            'Add your baby information to keep it here.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppColor.textSecondary,
+                              fontSize: 12,
+                            ),
                           ),
                         ],
                       ),
+                    )
+                  else
+                    ..._babies.map(
+                      (baby) => _buildBabyCard(
+                        Map<String, dynamic>.from(baby as Map),
+                      ),
                     ),
-                    _rowDivider(),
-                    _buildSettingsTile(
-                      icon: Icons.verified_user_outlined,
-                      iconBg: AppColor.accentPeach,
-                      iconColor: AppColor.coralAccent,
-                      title: 'Privacy & data',
-                      subtitle: 'Sharing, export or delete account',
-                      onTap: () => _showSnack('Privacy & data controls'),
-                    ),
-                    _rowDivider(),
-                    _buildSettingsTile(
-                      icon: Icons.lock_outline_rounded,
-                      iconBg: AppColor.lavenderBg,
-                      iconColor: AppColor.lavenderIcon,
-                      title: 'Password & security',
-                      subtitle: 'Change password or manage devices',
-                      onTap: () => _showSnack('Password & security settings'),
-                    ),
-                    _rowDivider(),
-                    _buildSettingsTile(
-                      icon: Icons.language_rounded,
-                      iconBg: AppColor.skyBg,
-                      iconColor: AppColor.skyIcon,
-                      title: 'Language',
-                      subtitle: _selectedLanguage,
-                      onTap: _openLanguageSheet,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              _cardWrapper(
-                child: _buildSettingsTile(
-                  icon: Icons.support_agent_rounded,
-                  iconBg: AppColor.softPink,
-                  iconColor: AppColor.primaryPink,
-                  title: 'Help & support',
-                  subtitle: 'FAQs, contact us & community rules',
-                  onTap: () => _showSnack('Opening Mommy Care Support'),
-                ),
-              ),
-              const SizedBox(height: 22),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    await supabase.auth.signOut();
-                    if (!context.mounted) return;
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    );
-                  },
-                  icon: const Icon(Icons.logout_rounded,
-                      color: AppColor.primaryPink, size: 20),
-                  label: const Text('Log out',
-                      style: TextStyle(
-                          color: AppColor.primaryPink,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold)),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: AppColor.cardColor,
-                    side: const BorderSide(
-                        color: AppColor.borderColor, width: 1.5),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
+
+                  _buildMenuTile(
+                    icon: Icons.add_rounded,
+                    title: 'Add Baby',
+                    subtitle: 'Add your baby information',
+                    onTap: _showAddBabyDialog,
                   ),
-                ),
+
+                  _buildSectionTitle('Account Settings'),
+                  _buildMenuTile(
+                    icon: Icons.person_outline_rounded,
+                    title: 'Edit Profile',
+                    subtitle: 'Update your name and pregnancy stage',
+                    onTap: _editProfileDialog,
+                  ),
+                  _buildMenuTile(
+                    icon: Icons.notifications_outlined,
+                    title: 'Notifications',
+                    subtitle: 'Manage notification preferences',
+                    onTap: () {
+                      setState(() {
+                        _notificationsEnabled = !_notificationsEnabled;
+                      });
+                      _showSnack(
+                        _notificationsEnabled
+                            ? 'Notifications enabled.'
+                            : 'Notifications disabled.',
+                      );
+                    },
+                    trailing: Switch(
+                      value: _notificationsEnabled,
+                      activeThumbColor: AppColor.primaryPink,
+                      onChanged: (value) {
+                        setState(() => _notificationsEnabled = value);
+                        _showSnack(
+                          value
+                              ? 'Notifications enabled.'
+                              : 'Notifications disabled.',
+                        );
+                      },
+                    ),
+                  ),
+                  _buildMenuTile(
+                    icon: Icons.language_rounded,
+                    title: 'Language',
+                    subtitle: _selectedLanguage,
+                    onTap: _showLanguageDialog,
+                  ),
+
+                  _buildMenuTile(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Password & Security',
+                    subtitle: 'Change your password and manage sessions',
+                    onTap: () => _openAccountPage(const SecurityPage()),
+                  ),
+                  _buildMenuTile(
+                    icon: Icons.privacy_tip_outlined,
+                    title: 'Privacy & Data',
+                    subtitle: 'Copy or manage your account data',
+                    onTap: () => _openAccountPage(const PrivacyPage()),
+                  ),
+
+                  _buildSectionTitle('Support'),
+                  _buildMenuTile(
+                    icon: Icons.help_outline_rounded,
+                    title: 'Help & Support',
+                    subtitle: 'Get help with using the app',
+                    onTap: () => _openAccountPage(const HelpPage()),
+                  ),
+                  _buildMenuTile(
+                    icon: Icons.info_outline_rounded,
+                    title: 'About',
+                    subtitle: 'App information',
+                    onTap: () {
+                      showAboutDialog(
+                        context: context,
+                        applicationName: 'My Account',
+                        applicationVersion: '1.0.0',
+                        applicationLegalese: '© 2026',
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 12),
+                  _buildMenuTile(
+                    icon: Icons.logout_rounded,
+                    title: 'Log Out',
+                    subtitle: 'Sign out from your account',
+                    iconBackground: AppColor.accentPeach,
+                    iconForeground: AppColor.coralAccent,
+                    onTap: _confirmSignOut,
+                  ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: Text(
+                      'Made with care',
+                      style: TextStyle(
+                        color: AppColor.textSecondary.withValues(alpha: 0.8),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
-              const Center(
-                child: Column(
-                  children: [
-                    Text('HiMommy! · Maternal & Newborn Care',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: AppColor.textSecondary)),
-                    SizedBox(height: 4),
-                    Text('Terms of Use · Privacy Policy',
-                        style: TextStyle(
-                            fontSize: 11, color: AppColor.textSecondary)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
-
-  Widget _cardWrapper({required Widget child}) => Container(
-        decoration: BoxDecoration(
-          color: AppColor.cardColor,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColor.borderColor),
-        ),
-        child: child,
-      );
-
-  Widget _rowDivider() =>
-      const Divider(color: AppColor.borderColor, height: 1, indent: 64);
-
-  Widget _buildIconBadge(IconData icon, Color bg, Color iconColor) => Container(
-        width: 38,
-        height: 38,
-        decoration:
-            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-        child: Icon(icon, color: iconColor, size: 20),
-      );
-
-  Widget _buildSettingsTile({
-    required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) =>
-      InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              _buildIconBadge(icon, iconBg, iconColor),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppColor.textPrimary)),
-                    const SizedBox(height: 2),
-                    Text(subtitle,
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColor.textSecondary)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded,
-                  color: AppColor.textSecondary, size: 22),
-            ],
-          ),
-        ),
-      );
 }
