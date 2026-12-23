@@ -111,7 +111,6 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  // TODO: connect these to your navigation.
   void _todo(String name) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text('$name: not built yet')));
 
@@ -276,7 +275,6 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
                   height: 94,
                   decoration: BoxDecoration(
                       color: _pinkSoft, borderRadius: BorderRadius.circular(10)),
-                  // TODO: replace with the corn illustration exported from Figma.
                   child: const Icon(Icons.eco_outlined, size: 48, color: _pink),
                 ),
                 const SizedBox(width: 16),
