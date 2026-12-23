@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart'; // Accesses `supabase` and `MainNavigation`
-import '../dashboard/caregiver_dashboard_screen.dart'; 
+import '../dashboard/caregiver_dashboard_screen.dart';
 import 'signup_page.dart';
 import 'caregiver/caregiver_onboarding_screen.dart';
+import 'parents/mom_intake_form_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -62,15 +63,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final user = response.user;
       if (user != null) {
-        // Fetch role & verification_status from the profiles table
+        // Fetch role, verification_status, and has_completed_intake from profiles
         final profile = await supabase
             .from('profiles')
-            .select('role, verification_status')
+            .select('role, verification_status, has_completed_intake')
             .eq('id', user.id)
             .single();
 
         final role = profile['role'] ?? 'parent';
         final verificationStatus = profile['verification_status'] ?? 'in_review';
+        final hasCompletedIntake = profile['has_completed_intake'] == true;
 
         if (!mounted) return;
 
@@ -109,13 +111,34 @@ class _LoginScreenState extends State<LoginScreen> {
             );
           }
         } else {
-          // Parent -> Parent main app / dashboard
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const MainNavigation(),
-            ),
-          );
+          // Parent
+          if (!hasCompletedIntake) {
+            // First-time parent login -> MomIntakeFormScreen
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => MomIntakeFormScreen(
+                  isMandatory: true,
+                  onCompleted: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const MainNavigation(),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            );
+          } else {
+            // Returning parent -> Parent main app / dashboard
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const MainNavigation(),
+              ),
+            );
+          }
         }
       }
     } on AuthException catch (e) {

@@ -207,6 +207,12 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
     };
 
     await supabase.from('mom_intake_forms').upsert(data, onConflict: 'user_id');
+
+    // ADDED: Mark intake as completed so it won't show again on next login
+    await supabase
+        .from('profiles')
+        .update({'has_completed_intake': true})
+        .eq('id', user.id);
   }
 
   Future<void> _handleSubmit() async {
