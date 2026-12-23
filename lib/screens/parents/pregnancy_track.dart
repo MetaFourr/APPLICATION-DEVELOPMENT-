@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,6 +19,17 @@ BoxDecoration _box({bool selected = false, double radius = 10}) => BoxDecoration
 Text _t(String s, double size, {Color color = _ink, FontWeight w = FontWeight.w400}) =>
     Text(s, style: TextStyle(fontSize: size, color: color, fontWeight: w));
 
+const _months = [
+  'January', 'February', 'March', 'April', 'May', 'June', 'July',
+  'August', 'September', 'October', 'November', 'December'
+];
+
+String _date(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
+String _time(DateTime d) => [d.hour, d.minute, d.second]
+    .map((n) => n.toString().padLeft(2, '0'))
+    .join(':');
+
 class PregnancyTrackingScreen extends StatefulWidget {
   const PregnancyTrackingScreen({super.key});
 
@@ -25,49 +38,93 @@ class PregnancyTrackingScreen extends StatefulWidget {
 }
 
 class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
-  int week = 24;
+  // Device clock, refreshed every second.
+  DateTime _now = DateTime.now();
+  Timer? _clock;
+
+  // Read from the intake form (or profile). Null until the mum enters it.
+  DateTime? _dueDate;
+  bool _loaded = false;
+
+  // Null means "follow the current week".
+  int? _selectedWeek;
+
+  // A pregnancy is counted as 280 days ending on the due date.
+  int get _daysPregnant =>
+      (280 -
+              DateTime.utc((_dueDate ?? _now).year, (_dueDate ?? _now).month,
+                      (_dueDate ?? _now).day)
+                  .difference(DateTime.utc(_now.year, _now.month, _now.day))
+                  .inDays)
+          .clamp(7, 300)
+          .toInt();
+  int get _currentWeek => _daysPregnant ~/ 7;
+  int get week => _selectedWeek ?? _currentWeek;
   String mood = 'Good';
 
   // Kick counter is only for mums who have not given birth yet.
   bool _isPregnant = false;
   int _kicks = 0;
-  DateTime? _firstKickAt;
+  final List<DateTime> _kickTimes = [];
   bool _savingKicks = false;
 
   @override
   void initState() {
     super.initState();
     _loadStatus();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
   }
 
-  // profiles.status is 'pregnant' or 'postpartum'.
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
+
+  // Status comes from profiles; due date from the intake form first.
   Future<void> _loadStatus() async {
     var pregnant = true; // if the check fails, keep the counter visible
+    DateTime? due = _dueDate;
     try {
       final client = Supabase.instance.client;
       final user = client.auth.currentUser;
       if (user != null) {
         final profile = await client
             .from('profiles')
-            .select('status')
+            .select('status, due_date')
             .eq('id', user.id)
             .maybeSingle();
         pregnant = profile?['status'] != 'postpartum';
+        final form = await client
+            .from('mom_intake_forms')
+            .select('due_date')
+            .eq('user_id', user.id)
+            .order('updated_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+        due = DateTime.tryParse(form?['due_date'] ?? profile?['due_date'] ?? '');
       }
     } catch (e) {
-      debugPrint('Could not load status: $e');
+      debugPrint('Could not load pregnancy data: $e');
     }
-    if (mounted) setState(() => _isPregnant = pregnant);
+    if (!mounted) return;
+    setState(() {
+      _isPregnant = pregnant;
+      _dueDate = due;
+      _loaded = true;
+    });
   }
 
   void _addKick() => setState(() {
-        _firstKickAt ??= DateTime.now();
-        _kicks++;
+        _kickTimes.add(DateTime.now());
+        _kicks = _kickTimes.length;
       });
 
   void _resetKicks() => setState(() {
+        _kickTimes.clear();
         _kicks = 0;
-        _firstKickAt = null;
       });
 
   Future<void> _saveKicks() async {
@@ -80,7 +137,7 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
       } else {
         await client.from('kick_sessions').insert({
           'kick_count': _kicks,
-          'started_at': _firstKickAt!.toUtc().toIso8601String(),
+          'started_at': _kickTimes.first.toUtc().toIso8601String(),
           'ended_at': DateTime.now().toUtc().toIso8601String(),
         });
         if (mounted) _resetKicks();
@@ -111,6 +168,7 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // TODO: connect these to your navigation.
   void _todo(String name) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text('$name: not built yet')));
 
@@ -141,26 +199,45 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
                   icon: const Icon(Icons.calendar_month_outlined)),
             ]),
             const SizedBox(height: 24),
-            Row(children: [
-              for (var w = 22; w <= 26; w++)
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() => week = w),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: _box(selected: week == w, radius: 8),
-                      child: Column(children: [
-                        _t('WEEK', 11, color: _grey),
-                        _t('$w', 18, color: week == w ? _pink : _ink),
-                      ]),
+            if (_dueDate != null) ...[
+              Row(children: [
+                for (var w = (_currentWeek - 2).clamp(1, 38).toInt(),
+                        end = w + 4;
+                    w <= end;
+                    w++)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(
+                          () => _selectedWeek = w == _currentWeek ? null : w),
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: _box(selected: week == w, radius: 8),
+                        child: Column(children: [
+                          _t('WEEK', 11, color: _grey),
+                          _t('$w', 18, color: week == w ? _pink : _ink),
+                        ]),
+                      ),
                     ),
                   ),
-                ),
-            ]),
-            const SizedBox(height: 20),
-            _babyCard(),
-            const SizedBox(height: 20),
+              ]),
+              const SizedBox(height: 20),
+              _babyCard(),
+              const SizedBox(height: 20),
+            ] else ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: _box(radius: 12),
+                child: _t(
+                    _loaded
+                        ? 'Add your due date in the Mom Health & Intake Form, '
+                            'then pull down here to refresh.'
+                        : 'Loading your pregnancy week...',
+                    13,
+                    color: _grey),
+              ),
+              const SizedBox(height: 20),
+            ],
             if (_isPregnant) ...[
               _kickCard(),
               const SizedBox(height: 20),
@@ -232,10 +309,16 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _t('Baby kick counter', 17, w: FontWeight.w600),
         _t('Tap each time you feel your baby move.', 12, color: _grey),
+        const SizedBox(height: 8),
+        _t('${_date(_now)} · ${_time(_now)}', 13, w: FontWeight.w600),
         const SizedBox(height: 12),
         Center(child: _t('$_kicks', 40, color: _pink, w: FontWeight.w700)),
         Center(child: _t(_kicks == 1 ? 'kick' : 'kicks', 12, color: _grey)),
         const SizedBox(height: 12),
+        // Latest five kicks, newest first.
+        for (final kick in _kickTimes.reversed.take(5))
+          _t('${_date(kick)} · ${_time(kick)}', 12, color: _grey),
+        const SizedBox(height: 8),
         FilledButton.icon(
           onPressed: _savingKicks ? null : _addKick,
           style: FilledButton.styleFrom(
@@ -261,40 +344,52 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
     );
   }
 
-  // The mock-up only has content for week 24.
+  // The mock-up only has size and development text for week 24.
   Widget _babyCard() {
+    final trimester = week < 14 ? 'first' : (week < 28 ? 'second' : 'third');
+    final isNow = week == _currentWeek;
+    final label = isNow
+        ? '$week weeks ${_daysPregnant % 7} days · $trimester trimester'
+        : 'Week $week · $trimester trimester';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: _box(radius: 12),
-      child: week != 24
-          ? _t('Week $week details are not in the mock-up yet.', 13, color: _grey)
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Container(
-                  width: 86,
-                  height: 94,
-                  decoration: BoxDecoration(
-                      color: _pinkSoft, borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.eco_outlined, size: 48, color: _pink),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    _t('24 weeks · second trimester', 12, color: _grey),
-                    _t('As big as an ear of corn', 18, w: FontWeight.w600),
-                    _t('About 30 cm · 600 g', 12, color: _grey),
-                  ]),
-                ),
-              ]),
-              const SizedBox(height: 12),
-              const LinearProgressIndicator(
-                  value: 0.6, minHeight: 6, color: _pink, backgroundColor: _line),
-              const SizedBox(height: 12),
-              _t('Your baby is practising breathing movements and responding to familiar sounds.',
-                  12, color: _grey),
-              const SizedBox(height: 10),
-              _t('Size estimates vary. Due date: 21 February 2027.', 11, color: _grey),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 86,
+            height: 94,
+            decoration: BoxDecoration(
+                color: _pinkSoft, borderRadius: BorderRadius.circular(10)),
+            // TODO: replace with the illustrations exported from Figma.
+            child: const Icon(Icons.eco_outlined, size: 48, color: _pink),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _t(label, 12, color: _grey),
+              if (week == 24) ...[
+                _t('As big as an ear of corn', 18, w: FontWeight.w600),
+                _t('About 30 cm · 600 g', 12, color: _grey),
+              ] else
+                _t('Week $week of 40', 18, w: FontWeight.w600),
             ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        LinearProgressIndicator(
+            value: (week / 40).clamp(0.0, 1.0),
+            minHeight: 6,
+            color: _pink,
+            backgroundColor: _line),
+        const SizedBox(height: 12),
+        if (week == 24) ...[
+          _t('Your baby is practising breathing movements and responding to familiar sounds.',
+              12, color: _grey),
+          const SizedBox(height: 10),
+        ],
+        _t('Due date: ${_date(_dueDate!)}.', 11, color: _grey),
+      ]),
     );
   }
 
