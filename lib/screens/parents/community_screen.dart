@@ -22,11 +22,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Set<String> _savedPostIds = {};
   final Set<String> _likedPostIds = {};
 
-  // Color Palette aligned with main.dart (0xFF5B7566 & 0xFFFBFBFB)
+  // Color palette: pink to match the dashboard
   static const Color bgCream = Color(0xFFFBFBFB);
-  static const Color sageDark = Color(0xFF5B7566);
-  static const Color sageLight = Color(0xFFE7EDE9);
-  static const Color tabBg = Color(0xFFECEEEB);
+  static const Color pink = Color(0xFFFF4081); // Colors.pinkAccent
+  static const Color pinkLight = Color(0xFFFCE4EC);
+  static const Color tabBg = Color(0xFFF8EDF0);
   static const Color textDark = Color(0xFF222523);
   static const Color textMuted = Color(0xFF6B706C);
 
@@ -150,6 +150,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
               decoration: const InputDecoration(
                 hintText: 'Question or topic title...',
                 border: OutlineInputBorder(),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: pink, width: 1.5),
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -159,6 +162,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
               decoration: const InputDecoration(
                 hintText: 'Share your thoughts with your village...',
                 border: OutlineInputBorder(),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: BorderSide(color: pink, width: 1.5),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -167,7 +173,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               height: 48,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: sageDark,
+                  backgroundColor: pink,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -234,10 +240,19 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: bgCream,
+      appBar: AppBar(
+        backgroundColor: Colors.pinkAccent,
+        title: const Text(
+          'Community',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+        elevation: 0,
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _fetchCommunityData,
-          color: sageDark,
+          color: pink,
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             children: [
@@ -303,7 +318,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: sageDark, width: 1.5),
+                    borderSide: const BorderSide(color: pink, width: 1.5),
                   ),
                 ),
               ),
@@ -330,7 +345,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 decoration: BoxDecoration(
-                  color: sageLight,
+                  color: pinkLight,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
@@ -369,7 +384,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
-                          color: sageDark,
+                          color: pink,
                         ),
                       ),
                     ),
@@ -384,7 +399,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 height: 46,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: sageDark,
+                    backgroundColor: pink,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -413,7 +428,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator(color: sageDark),
+                    child: CircularProgressIndicator(color: pink),
                   ),
                 )
               else if (_filteredPosts.isEmpty)
@@ -594,7 +609,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 child: Icon(
                   isSaved ? Icons.bookmark : Icons.bookmark_border,
                   size: 20,
-                  color: isSaved ? sageDark : textMuted,
+                  color: isSaved ? pink : textMuted,
                 ),
               ),
             ],

@@ -51,12 +51,14 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    DashboardScreen(),
-    PregnancyTrackingScreen(),
-    NewbornCareScreen(),
-    CommunityScreen(),
-    AccountScreen(), // Added AccountScreen at Index 3
+  late final List<Widget> _screens = [
+    DashboardScreen(
+      onOpenCommunity: () => setState(() => _currentIndex = 3),
+    ),
+    const PregnancyTrackingScreen(),
+    const NewbornCareScreen(),
+    const CommunityScreen(),
+    const AccountScreen(),
   ];
 
   @override
@@ -75,7 +77,7 @@ class _MainNavigationState extends State<MainNavigation> {
             _currentIndex = index;
           });
         },
-        selectedItemColor: const Color(0xFF5B7566),
+        selectedItemColor: Colors.pinkAccent,
         unselectedItemColor: Colors.grey,
         items: const [
           BottomNavigationBarItem(
