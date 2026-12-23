@@ -7,7 +7,9 @@ import '../screens/caregiver/caregiver_marketplace.dart';
 import '../screens/parents/mom_intake_form_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({Key? key}) : super(key: key);
+  final VoidCallback? onOpenCommunity;
+
+  const DashboardScreen({Key? key, this.onOpenCommunity}) : super(key: key);
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -173,11 +175,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 10),
 
             DashboardActionButton(
-              title: 'Motherhood Forum',
+              title: 'Community',
               subtitle: 'Connect with other parents',
               icon: Icons.forum,
               color: Colors.orange,
-              onTap: () {},
+              onTap: () => widget.onOpenCommunity?.call(),
             ),
           ],
         ),
