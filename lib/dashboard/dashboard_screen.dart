@@ -1,5 +1,6 @@
 // Home Dashboard Screen - MetaFour Caregiver & Parent App
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dashboard_widgets.dart';
 import '../screens/parents/baby_development_screen.dart';
 import '../screens/caregiver/caregiver_marketplace.dart';
@@ -18,21 +19,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_hasCompletedIntakeForm) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => MomIntakeFormScreen(
-              isMandatory: true,
-              onCompleted: () {
-                setState(() => _hasCompletedIntakeForm = true);
-              },
-            ),
-          ),
-        );
+    _checkIntakeFormStatus();
+  }
+
+  Future<void> _checkIntakeFormStatus() async {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+
+    try {
+      final existing = await supabase
+          .from('mom_intake_forms')
+          .select('id')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+      if (existing != null) {
+        if (mounted) {
+          setState(() => _hasCompletedIntakeForm = true);
+        }
+        return;
       }
-    });
+
+      if (mounted && !_hasCompletedIntakeForm) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => MomIntakeFormScreen(
+                isMandatory: true,
+                onCompleted: () {
+                  setState(() => _hasCompletedIntakeForm = true);
+                },
+              ),
+            ),
+          );
+        });
+      }
+    } catch (e) {
+      debugPrint('Error checking intake form status: $e');
+    }
   }
 
   @override

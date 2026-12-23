@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MomIntakeFormScreen extends StatefulWidget {
   final bool isMandatory;
@@ -179,6 +180,35 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
     }
   }
 
+  Future<void> _saveToSupabase() async {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      throw Exception('Please log in first to save your health profile.');
+    }
+
+    final data = {
+      'user_id': user.id,
+      'full_name': _fullNameController.text.trim(),
+      'age': int.parse(_ageController.text.trim()),
+      'blood_type': _bloodType ?? 'Unknown',
+      'is_first_time_mom': _isFirstTimeMom,
+      'due_date': _dueDateController.text.trim(),
+      'delivery_preference':
+          _resolveChoice(_deliveryPreference, _deliveryOtherController),
+      'allergies': _resolveChoice(_selectedAllergy, _allergyOtherController),
+      'medications':
+          _resolveChoice(_selectedMedication, _medicationOtherController),
+      'conditions': _resolveChoice(_selectedCondition, _conditionOtherController),
+      'emergency_name': _emergencyNameController.text.trim(),
+      'emergency_phone': _emergencyPhoneController.text.trim(),
+      'notes': _notesController.text.trim(),
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+
+    await supabase.from('mom_intake_forms').upsert(data, onConflict: 'user_id');
+  }
+
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -192,9 +222,26 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
       return;
     }
 
-    // TODO: Save form data to Supabase here later
-
-    await _showSavePdfDialog();
+    setState(() => _isGenerating = true);
+    try {
+      await _saveToSupabase();
+      if (mounted) {
+        setState(() => _isGenerating = false);
+        await _showSavePdfDialog();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isGenerating = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: _roseDark,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            content: Text('Could not save form: $e'),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _showSavePdfDialog() async {
@@ -222,7 +269,7 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
             ],
           ),
           content: const Text(
-            'Your Mom Health Profile has been saved.\n\nWould you like to save it as a PDF or print it for your doctor?',
+            'Your Mom Health Profile has been saved to the database.\n\nWould you like to save it as a PDF or print it for your doctor?',
             style: TextStyle(color: _textDark, fontSize: 14, height: 1.4),
           ),
           actions: [
@@ -948,7 +995,7 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
                                 : const Icon(Icons.check_circle_outline_rounded),
                             label: Text(
                               _isGenerating
-                                  ? 'Generating PDF...'
+                                  ? 'Saving...'
                                   : 'Save Health Form',
                               style: const TextStyle(
                                 fontSize: 16,
