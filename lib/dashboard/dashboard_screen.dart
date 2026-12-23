@@ -173,7 +173,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 10),
 
             DashboardActionButton(
-              title: 'Motherhood Forum',
+              title: 'Community Forum',
               subtitle: 'Connect with other parents',
               icon: Icons.forum,
               color: Colors.orange,
