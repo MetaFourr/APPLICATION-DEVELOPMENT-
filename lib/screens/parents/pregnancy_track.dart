@@ -28,6 +28,71 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
   int week = 24;
   String mood = 'Good';
 
+  // Kick counter is only for mums who have not given birth yet.
+  bool _isPregnant = false;
+  int _kicks = 0;
+  DateTime? _firstKickAt;
+  bool _savingKicks = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStatus();
+  }
+
+  // profiles.status is 'pregnant' or 'postpartum'.
+  Future<void> _loadStatus() async {
+    var pregnant = true; // if the check fails, keep the counter visible
+    try {
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+      if (user != null) {
+        final profile = await client
+            .from('profiles')
+            .select('status')
+            .eq('id', user.id)
+            .maybeSingle();
+        pregnant = profile?['status'] != 'postpartum';
+      }
+    } catch (e) {
+      debugPrint('Could not load status: $e');
+    }
+    if (mounted) setState(() => _isPregnant = pregnant);
+  }
+
+  void _addKick() => setState(() {
+        _firstKickAt ??= DateTime.now();
+        _kicks++;
+      });
+
+  void _resetKicks() => setState(() {
+        _kicks = 0;
+        _firstKickAt = null;
+      });
+
+  Future<void> _saveKicks() async {
+    setState(() => _savingKicks = true);
+    String message = 'Kick count saved';
+    try {
+      final client = Supabase.instance.client;
+      if (client.auth.currentUser == null) {
+        message = 'Please log in to save your kick count';
+      } else {
+        await client.from('kick_sessions').insert({
+          'kick_count': _kicks,
+          'started_at': _firstKickAt!.toUtc().toIso8601String(),
+          'ended_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        if (mounted) _resetKicks();
+      }
+    } catch (e) {
+      message = 'Could not save: $e';
+    }
+    if (!mounted) return;
+    setState(() => _savingKicks = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   // Saves the daily check-in; user_id is filled in by the database.
   Future<void> _saveMood(String label) async {
     setState(() => mood = label);
@@ -55,7 +120,11 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
-        child: ListView(
+        child: RefreshIndicator(
+          onRefresh: _loadStatus,
+          color: _pink,
+          child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(20),
           children: [
             Row(children: [
@@ -93,6 +162,10 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
             const SizedBox(height: 20),
             _babyCard(),
             const SizedBox(height: 20),
+            if (_isPregnant) ...[
+              _kickCard(),
+              const SizedBox(height: 20),
+            ],
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               _t('Your daily check-in', 17, w: FontWeight.w600),
               TextButton(
@@ -148,7 +221,44 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
             ),
           ],
         ),
+        ),
       ),
+    );
+  }
+
+  Widget _kickCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _box(radius: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _t('Baby kick counter', 17, w: FontWeight.w600),
+        _t('Tap each time you feel your baby move.', 12, color: _grey),
+        const SizedBox(height: 12),
+        Center(child: _t('$_kicks', 40, color: _pink, w: FontWeight.w700)),
+        Center(child: _t(_kicks == 1 ? 'kick' : 'kicks', 12, color: _grey)),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _savingKicks ? null : _addKick,
+          style: FilledButton.styleFrom(
+              backgroundColor: _pink, minimumSize: const Size.fromHeight(48)),
+          icon: const Icon(Icons.favorite),
+          label: const Text('I felt a kick'),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          TextButton(
+              onPressed: _kicks == 0 || _savingKicks ? null : _resetKicks,
+              child: const Text('Reset')),
+          TextButton(
+              onPressed: _kicks == 0 || _savingKicks ? null : _saveKicks,
+              child: const Text('Save count')),
+        ]),
+        _t(
+            'If your baby is moving less than usual or the pattern changes, contact '
+            'your maternity care team straight away. Do not wait until tomorrow.',
+            12,
+            color: _ink,
+            w: FontWeight.w600),
+      ]),
     );
   }
 
