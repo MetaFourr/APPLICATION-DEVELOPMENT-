@@ -1,13 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'screens/parents/newborn_care_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'screens/login_page.dart';
-import 'screens/parents/community_screen.dart';
-import 'screens/parents/pregnancy_track.dart';
 import 'screens/parents/account_screen.dart';
+import 'screens/parents/community_screen.dart';
+import 'screens/parents/newborn_care_screen.dart';
+import 'screens/parents/pregnancy_track.dart';
 import 'screens/theme/app_language.dart';
 
 SupabaseClient get supabase => Supabase.instance.client;
@@ -18,12 +20,39 @@ Future<void> main() async {
     url: 'https://xyphkqcvjbubjfqiwlgx.supabase.co',
     publishableKey: 'sb_publishable_c0fNIzCqjG-raUj0l4tfcw_0tE3wZRU',
   );
-  initLanguage();
+  await initLanguage();
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  StreamSubscription<AuthState>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSub = supabase.auth.onAuthStateChange.listen((data) {
+      final user = data.session?.user;
+      if (data.event == AuthChangeEvent.signedIn ||
+          data.event == AuthChangeEvent.userUpdated) {
+        if (user != null) {
+          unawaited(syncLanguageFromUser(user));
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,8 +63,16 @@ class MyApp extends StatelessWidget {
           title: 'HiMommy!',
           debugShowCheckedModeBanner: false,
           locale: locale,
-          supportedLocales: const [Locale('en'), Locale('ms'), Locale('zh')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: const [
+            Locale('en'),
+            Locale('ms'),
+            Locale('zh'),
+          ],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           theme: ThemeData(
             useMaterial3: true,
             scaffoldBackgroundColor: const Color(0xFFFBFBFB),
