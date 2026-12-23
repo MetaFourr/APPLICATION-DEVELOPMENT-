@@ -1,11 +1,39 @@
 // Home Dashboard Screen - MetaFour Caregiver & Parent App
 import 'package:flutter/material.dart';
-import 'dashboard_widgets.dart'; // Imports your separate widget components
+import 'dashboard_widgets.dart';
 import '../screens/parents/baby_development_screen.dart';
 import '../screens/caregiver/caregiver_marketplace.dart';
+import '../screens/parents/mom_intake_form_screen.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({Key? key}) : super(key: key);
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  bool _hasCompletedIntakeForm = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_hasCompletedIntakeForm) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MomIntakeFormScreen(
+              isMandatory: true,
+              onCompleted: () {
+                setState(() => _hasCompletedIntakeForm = true);
+              },
+            ),
+          ),
+        );
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,14 +53,12 @@ class DashboardScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Welcome Banner Widget
             const DashboardWelcomeBanner(
               userName: 'Mommy',
               pregnancyWeek: 24,
             ),
             const SizedBox(height: 20),
 
-            // 2. Daily Tracking Section
             const Text(
               'Daily Tracking',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -61,14 +87,33 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
 
-            // 3. Quick Action Buttons
             const Text(
               'Quick Actions',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
 
-            // Feature 1: Infant Growth Monitor -> BabyDevelopmentScreen
+            DashboardActionButton(
+              title: 'Mom Health & Intake Form',
+              subtitle: 'Update allergies, history & export PDF for doctor',
+              icon: Icons.description_outlined,
+              color: const Color(0xFFD85C8A),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => MomIntakeFormScreen(
+                      isMandatory: false,
+                      onCompleted: () {
+                        setState(() => _hasCompletedIntakeForm = true);
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+
             DashboardActionButton(
               title: 'Infant Growth Monitor',
               subtitle: 'Track height, weight & milestones',
@@ -85,7 +130,6 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
 
-            // Feature 2: Book Confinement Care -> ProfileScreen
             DashboardActionButton(
               title: 'Book Confinement Care',
               subtitle: 'Find verified confinement ladies',
@@ -102,7 +146,6 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
 
-            // Placeholder for Alisya's Motherhood Forum (Community)
             DashboardActionButton(
               title: 'Motherhood Forum',
               subtitle: 'Connect with other parents',
@@ -116,7 +159,3 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 }
-
-
-
-
