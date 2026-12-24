@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 // Welcome Banner Component
 class DashboardWelcomeBanner extends StatelessWidget {
   final String userName;
-  final int pregnancyWeek;
+  final int? pregnancyWeek;
+  final bool isPregnant;
 
   const DashboardWelcomeBanner({
     Key? key,
     required this.userName,
-    required this.pregnancyWeek,
+    this.pregnancyWeek,
+    this.isPregnant = true,
   }) : super(key: key);
 
   @override
@@ -33,7 +35,11 @@ class DashboardWelcomeBanner extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            'Week $pregnancyWeek of Pregnancy • Baby is doing great!',
+            !isPregnant
+                ? 'Congratulations on your baby!'
+                : pregnancyWeek == null
+                    ? 'Add your due date in the intake form'
+                    : 'Week $pregnancyWeek of Pregnancy',
             style: const TextStyle(fontSize: 14, color: Colors.black87),
           ),
         ],
