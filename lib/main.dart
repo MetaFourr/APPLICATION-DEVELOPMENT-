@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'screens/parents/newborn_care_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'screens/login_page.dart';
-import 'screens/parents/community_screen.dart';
-import 'screens/parents/pregnancy_track.dart';
 import 'screens/parents/account_screen.dart';
+import 'screens/parents/community_screen.dart';
+import 'screens/parents/newborn_care_screen.dart';
+import 'screens/parents/pregnancy_track.dart';
+import 'screens/theme/app_language.dart';
 
 SupabaseClient get supabase => Supabase.instance.client;
 
@@ -16,27 +20,71 @@ Future<void> main() async {
     url: 'https://xyphkqcvjbubjfqiwlgx.supabase.co',
     publishableKey: 'sb_publishable_c0fNIzCqjG-raUj0l4tfcw_0tE3wZRU',
   );
+  await initLanguage();
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  StreamSubscription<AuthState>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSub = supabase.auth.onAuthStateChange.listen((data) {
+      final user = data.session?.user;
+      if (data.event == AuthChangeEvent.signedIn ||
+          data.event == AuthChangeEvent.userUpdated) {
+        if (user != null) {
+          unawaited(syncLanguageFromUser(user));
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'HiMommy!',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFFBFBFB),
-        fontFamily: 'Roboto',
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF5B7566),
-          primary: const Color(0xFF5B7566),
-        ),
-      ),
-      home: const LoginScreen(),
+    return ValueListenableBuilder<Locale>(
+      valueListenable: appLocale,
+      builder: (context, locale, _) {
+        return MaterialApp(
+          title: 'HiMommy!',
+          debugShowCheckedModeBanner: false,
+          locale: locale,
+          supportedLocales: const [
+            Locale('en'),
+            Locale('ms'),
+            Locale('zh'),
+          ],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          theme: ThemeData(
+            useMaterial3: true,
+            scaffoldBackgroundColor: const Color(0xFFFBFBFB),
+            fontFamily: 'Roboto',
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF5B7566),
+              primary: const Color(0xFF5B7566),
+            ),
+          ),
+          home: const LoginScreen(),
+        );
+      },
     );
   }
 }
@@ -64,41 +112,34 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
+      body: IndexedStack(index: _currentIndex, children: _screens),
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.white,
         currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onTap: (index) => setState(() => _currentIndex = index),
         selectedItemColor: Colors.pinkAccent,
         unselectedItemColor: Colors.grey,
-        items: const [
+        items: [
           BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard_rounded),
-            label: 'Dashboard',
+            icon: const Icon(Icons.dashboard_rounded),
+            label: context.tr('Dashboard'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.pregnant_woman_rounded),
-            label: 'Tracker',
+            icon: const Icon(Icons.pregnant_woman_rounded),
+            label: context.tr('Tracker'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.child_care_rounded),
-            label: 'Newborn Care',
+            icon: const Icon(Icons.child_care_rounded),
+            label: context.tr('Newborn Care'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.forum_rounded),
-            label: 'Community',
+            icon: const Icon(Icons.forum_rounded),
+            label: context.tr('Community'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
-            label: 'Account',
+            icon: const Icon(Icons.person_outline_rounded),
+            label: context.tr('Account'),
           ),
         ],
       ),
