@@ -30,6 +30,9 @@ String _time(DateTime d) => [d.hour, d.minute, d.second]
     .map((n) => n.toString().padLeft(2, '0'))
     .join(':');
 
+// Bumped after a kick count is saved so the dashboard reloads.
+final kicksSaved = ValueNotifier<int>(0);
+
 class PregnancyTrackingScreen extends StatefulWidget {
   const PregnancyTrackingScreen({super.key});
 
@@ -140,6 +143,7 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
           'started_at': _kickTimes.first.toUtc().toIso8601String(),
           'ended_at': DateTime.now().toUtc().toIso8601String(),
         });
+        kicksSaved.value++;
         if (mounted) _resetKicks();
       }
     } catch (e) {
