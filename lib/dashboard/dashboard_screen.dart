@@ -22,6 +22,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isPregnant = true;
   int? _week;
   int? _kicksToday;
+  String _babyName = 'Not added';
+  String _babyWeight = '-';
 
   @override
   void initState() {
@@ -69,6 +71,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
         kicks += row['kick_count'] as int;
       }
 
+      final baby = await supabase.from('babies').select('name')
+          .eq('user_id', user.id).order('created_at', ascending: false)
+          .limit(1).maybeSingle();
+      // Needs the baby_measurements permission; keep '-' if it fails.
+      var babyWeight = '-';
+      try {
+        final m = await supabase.from('baby_measurements').select('weight_kg')
+            .eq('user_id', user.id).not('weight_kg', 'is', null)
+            .order('measured_at', ascending: false).limit(1).maybeSingle();
+        if (m != null) babyWeight = '${m['weight_kg']} kg';
+      } catch (e) {
+        debugPrint('Could not load baby weight: $e');
+      }
+
       // Same 280-day calculation as the Tracker screen.
       final due = DateTime.tryParse(form?['due_date'] ?? profile?['due_date'] ?? '');
       int? week;
@@ -84,6 +100,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _isPregnant = profile?['status'] != 'postpartum';
         _week = week;
         _kicksToday = kicks;
+        _babyName = baby?['name'] ?? 'Not added';
+        _babyWeight = babyWeight;
       });
     } catch (e) {
       debugPrint('Error loading dashboard data: $e');
@@ -180,11 +198,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
+                ] else ...[
+                  Expanded(
+                    child: DashboardStatCard(
+                      title: 'My Baby',
+                      value: _babyName,
+                      icon: Icons.child_care,
+                      color: Colors.pinkAccent,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                 ],
-                const Expanded(
+                Expanded(
                   child: DashboardStatCard(
-                    title: 'Weight',
-                    value: '58.5 kg',
+                    title: _isPregnant ? 'Weight' : 'Baby Weight',
+                    value: _isPregnant ? '58.5 kg' : _babyWeight,
                     icon: Icons.monitor_weight,
                     color: Colors.blueAccent,
                   ),
@@ -224,17 +252,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
               },
             ),
 
+            if (!_isPregnant)
             _HomeTile(
               title: 'Baby Growth',
               icon: Icons.child_care,
               color: Colors.purple,
-              onTap: () {
-                Navigator.push(
+              onTap: () async {
+                await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => const BabyDevelopmentScreen(),
                   ),
                 );
+                _loadData();
               },
             ),
 
