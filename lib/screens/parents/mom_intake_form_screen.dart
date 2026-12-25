@@ -33,6 +33,9 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
   // Controllers
   final _fullNameController = TextEditingController();
   final _ageController = TextEditingController();
+  final _weightKgController = TextEditingController();
+  final _heightCmController = TextEditingController();
+  final _lmpDateController = TextEditingController();
   final _dueDateController = TextEditingController();
   final _emergencyNameController = TextEditingController();
   final _emergencyPhoneController = TextEditingController();
@@ -52,6 +55,8 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
   String? _selectedMedication;
   String? _selectedCondition;
   bool _isGenerating = false;
+  bool _isLoadingExisting = true;
+  bool _isUpdatingExisting = false;
 
   // Options for lazy-friendly dropdowns
   final List<String> _bloodTypes = [
@@ -110,9 +115,18 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _loadExistingIntakeForm();
+  }
+
+  @override
   void dispose() {
     _fullNameController.dispose();
     _ageController.dispose();
+    _weightKgController.dispose();
+    _heightCmController.dispose();
+    _lmpDateController.dispose();
     _dueDateController.dispose();
     _emergencyNameController.dispose();
     _emergencyPhoneController.dispose();
@@ -122,6 +136,105 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
     _conditionOtherController.dispose();
     _deliveryOtherController.dispose();
     super.dispose();
+  }
+
+  void _applyChoiceFromDb({
+    required String? savedValue,
+    required List<String> options,
+    required void Function(String?) setSelected,
+    required TextEditingController otherController,
+  }) {
+    final trimmed = savedValue?.trim() ?? '';
+    if (trimmed.isEmpty || trimmed == 'Not specified') {
+      setSelected(null);
+      otherController.clear();
+      return;
+    }
+    if (options.contains(trimmed) && trimmed != 'Other (specify)') {
+      setSelected(trimmed);
+      otherController.clear();
+    } else {
+      setSelected('Other (specify)');
+      otherController.text = trimmed;
+    }
+  }
+
+  Future<void> _loadExistingIntakeForm() async {
+    final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      if (mounted) setState(() => _isLoadingExisting = false);
+      return;
+    }
+
+    try {
+      final row = await supabase
+          .from('mom_intake_forms')
+          .select()
+          .eq('user_id', user.id)
+          .order('updated_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+
+      if (row == null || !mounted) {
+        if (mounted) setState(() => _isLoadingExisting = false);
+        return;
+      }
+
+      final savedBlood = row['blood_type']?.toString();
+      final weightVal = row['weight_kg'];
+      final heightVal = row['height_cm'];
+
+      setState(() {
+        _isUpdatingExisting = true;
+        _fullNameController.text = (row['full_name'] ?? '').toString();
+        _ageController.text = row['age']?.toString() ?? '';
+        _weightKgController.text = weightVal == null ? '' : weightVal.toString();
+        _heightCmController.text = heightVal == null ? '' : heightVal.toString();
+        _lmpDateController.text =
+            (row['last_menstrual_period'] ?? '').toString();
+        _dueDateController.text = (row['due_date'] ?? '').toString();
+        _emergencyNameController.text =
+            (row['emergency_name'] ?? '').toString();
+        _emergencyPhoneController.text =
+            (row['emergency_phone'] ?? '').toString();
+        _notesController.text = (row['notes'] ?? '').toString();
+        _isFirstTimeMom = (row['is_first_time_mom'] as bool?) ?? true;
+        _bloodType =
+            (savedBlood != null && _bloodTypes.contains(savedBlood))
+                ? savedBlood
+                : 'Unknown';
+
+        _applyChoiceFromDb(
+          savedValue: row['delivery_preference']?.toString(),
+          options: _deliveryOptions,
+          setSelected: (v) => _deliveryPreference = v,
+          otherController: _deliveryOtherController,
+        );
+        _applyChoiceFromDb(
+          savedValue: row['allergies']?.toString(),
+          options: _allergyOptions,
+          setSelected: (v) => _selectedAllergy = v,
+          otherController: _allergyOtherController,
+        );
+        _applyChoiceFromDb(
+          savedValue: row['medications']?.toString(),
+          options: _medicationOptions,
+          setSelected: (v) => _selectedMedication = v,
+          otherController: _medicationOtherController,
+        );
+        _applyChoiceFromDb(
+          savedValue: row['conditions']?.toString(),
+          options: _conditionOptions,
+          setSelected: (v) => _selectedCondition = v,
+          otherController: _conditionOtherController,
+        );
+        _isLoadingExisting = false;
+      });
+    } catch (e) {
+      debugPrint('Could not load existing intake form: $e');
+      if (mounted) setState(() => _isLoadingExisting = false);
+    }
   }
 
   // Validates Malaysian mobile format: e.g., 0192345789 (10 digits) or 01123456789 (11 digits)
@@ -137,6 +250,29 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
     return null;
   }
 
+  String? _validateWeightKg(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Required';
+    final w = double.tryParse(value.trim());
+    if (w == null || w < 30 || w > 250) return '30–250 kg';
+    return null;
+  }
+
+  String? _validateHeightCm(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Required';
+    final h = double.tryParse(value.trim());
+    if (h == null || h < 110 || h > 230) return '110–230 cm';
+    return null;
+  }
+
+  String? _computeBmiText() {
+    final w = double.tryParse(_weightKgController.text.trim());
+    final hCm = double.tryParse(_heightCmController.text.trim());
+    if (w == null || hCm == null || hCm <= 0) return null;
+    final hM = hCm / 100.0;
+    final bmi = w / (hM * hM);
+    return bmi.toStringAsFixed(1);
+  }
+
   String _resolveChoice(String? selected, TextEditingController otherCtrl) {
     if (selected == 'Other (specify)') {
       return otherCtrl.text.trim();
@@ -144,13 +280,28 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
     return selected ?? 'Not specified';
   }
 
-  Future<void> _pickDueDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
+  String _formatDateLabel(DateTime d) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+
+  Future<DateTime?> _pickDate({
+    required DateTime initialDate,
+    required DateTime firstDate,
+    required DateTime lastDate,
+  }) {
+    final clampedInitial = initialDate.isBefore(firstDate)
+        ? firstDate
+        : (initialDate.isAfter(lastDate) ? lastDate : initialDate);
+
+    return showDatePicker(
       context: context,
-      initialDate: now,
-      firstDate: DateTime(now.year - 5),
-      lastDate: DateTime(now.year + 2),
+      initialDate: clampedInitial,
+      firstDate: firstDate,
+      lastDate: lastDate,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -164,13 +315,29 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
         );
       },
     );
+  }
+
+  Future<void> _pickLastMenstrualDate() async {
+    final now = DateTime.now();
+    final picked = await _pickDate(
+      initialDate: now.subtract(const Duration(days: 56)),
+      firstDate: DateTime(now.year - 2),
+      lastDate: now,
+    );
     if (picked != null) {
-      const months = [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-      ];
-      _dueDateController.text =
-          '${picked.day} ${months[picked.month - 1]} ${picked.year}';
+      _lmpDateController.text = _formatDateLabel(picked);
+    }
+  }
+
+  Future<void> _pickDueDate() async {
+    final now = DateTime.now();
+    final picked = await _pickDate(
+      initialDate: now,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 2),
+    );
+    if (picked != null) {
+      _dueDateController.text = _formatDateLabel(picked);
     }
   }
 
@@ -191,6 +358,9 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
       'user_id': user.id,
       'full_name': _fullNameController.text.trim(),
       'age': int.parse(_ageController.text.trim()),
+      'weight_kg': double.parse(_weightKgController.text.trim()),
+      'height_cm': double.parse(_heightCmController.text.trim()),
+      'last_menstrual_period': _lmpDateController.text.trim(),
       'blood_type': _bloodType ?? 'Unknown',
       'is_first_time_mom': _isFirstTimeMom,
       'due_date': _dueDateController.text.trim(),
@@ -208,7 +378,6 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
 
     await supabase.from('mom_intake_forms').upsert(data, onConflict: 'user_id');
 
-    // ADDED: Mark intake as completed so it won't show again on next login
     await supabase
         .from('profiles')
         .update({'has_completed_intake': true})
@@ -232,7 +401,10 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
     try {
       await _saveToSupabase();
       if (mounted) {
-        setState(() => _isGenerating = false);
+        setState(() {
+          _isGenerating = false;
+          _isUpdatingExisting = true;
+        });
         await _showSavePdfDialog();
       }
     } catch (e) {
@@ -281,7 +453,7 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.of(dialogContext).pop(); // Close dialog
+                Navigator.of(dialogContext).pop();
                 widget.onCompleted?.call();
                 if (Navigator.canPop(context)) {
                   Navigator.pop(context, true);
@@ -304,7 +476,7 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
               label: const Text('Save / Print PDF'),
               onPressed: () async {
-                Navigator.of(dialogContext).pop(); // Close dialog
+                Navigator.of(dialogContext).pop();
                 await _exportPdf();
               },
             ),
@@ -324,6 +496,7 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
         _resolveChoice(_selectedMedication, _medicationOtherController);
     final conditionVal =
         _resolveChoice(_selectedCondition, _conditionOtherController);
+    final bmiText = _computeBmiText();
 
     try {
       final pdf = pw.Document();
@@ -367,7 +540,11 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
             _pdfSection('Personal Information', primaryPdf, softBgPdf, [
               _pdfRow('Full Name', _fullNameController.text.trim()),
               _pdfRow('Age', '${_ageController.text.trim()} years old'),
+              _pdfRow('Weight', '${_weightKgController.text.trim()} kg'),
+              _pdfRow('Height', '${_heightCmController.text.trim()} cm'),
+              if (bmiText != null) _pdfRow('Estimated BMI', '$bmiText kg/m²'),
               _pdfRow('First-Time Mom?', _isFirstTimeMom ? 'Yes' : 'No'),
+              _pdfRow('Last Menstrual Period (LMP)', _lmpDateController.text.trim()),
               _pdfRow('Due Date / Baby DOB', _dueDateController.text.trim()),
               _pdfRow('Blood Type', _bloodType ?? 'Unknown'),
               _pdfRow('Delivery Preference', deliveryVal),
@@ -454,7 +631,7 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.SizedBox(
-            width: 165,
+            width: 185,
             child: pw.Text(
               '$label:',
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11),
@@ -564,7 +741,7 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
     return Column(
       children: [
         DropdownButtonFormField<String>(
-          initialValue: value,
+          value: value,
           isExpanded: true,
           dropdownColor: Colors.white,
           decoration: _inputDecoration(label: label, icon: icon),
@@ -607,7 +784,6 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
       backgroundColor: _bgBlush,
       body: Stack(
         children: [
-          // Decorative floral background accents
           Positioned(
             top: -20,
             right: -25,
@@ -626,7 +802,6 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
               color: _rosePrimary.withValues(alpha: 0.07),
             ),
           ),
-
           SafeArea(
             child: Column(
               children: [
@@ -691,10 +866,12 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
                                 Row(
                                   children: [
                                     const Text('🌸  ', style: TextStyle(fontSize: 16)),
-                                    const Expanded(
+                                    Expanded(
                                       child: Text(
-                                        'Mom Health Profile',
-                                        style: TextStyle(
+                                        _isUpdatingExisting
+                                            ? 'Update Health Profile'
+                                            : 'Mom Health Profile',
+                                        style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 20,
                                           fontWeight: FontWeight.bold,
@@ -727,7 +904,9 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Complete your health profile anytime and save or print a PDF summary for your doctor.',
+                                  _isUpdatingExisting
+                                      ? 'Your saved details are pre-filled. Edit only what changed, then save.'
+                                      : 'Complete your health profile anytime and save or print a PDF summary for your doctor.',
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.92),
                                     fontSize: 12.5,
@@ -742,6 +921,15 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
                     ],
                   ),
                 ),
+
+                if (_isLoadingExisting)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: LinearProgressIndicator(
+                      color: _rosePrimary,
+                      backgroundColor: _roseSoft,
+                    ),
+                  ),
 
                 // Scrollable Form
                 Expanded(
@@ -798,7 +986,7 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: DropdownButtonFormField<String>(
-                                    initialValue: _bloodType,
+                                    value: _bloodType,
                                     dropdownColor: Colors.white,
                                     decoration: _inputDecoration(
                                       label: 'Blood Type *',
@@ -814,6 +1002,48 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
                                         setState(() => _bloodType = val),
                                     validator: (v) =>
                                         v == null ? 'Select type' : null,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _weightKgController,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                            decimal: true),
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                          RegExp(r'^\d*\.?\d{0,1}')),
+                                    ],
+                                    decoration: _inputDecoration(
+                                      label: 'Weight (kg) *',
+                                      hint: 'e.g., 58.5',
+                                      icon: Icons.monitor_weight_outlined,
+                                    ),
+                                    validator: _validateWeightKg,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _heightCmController,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                            decimal: true),
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                          RegExp(r'^\d*\.?\d{0,1}')),
+                                    ],
+                                    decoration: _inputDecoration(
+                                      label: 'Height (cm) *',
+                                      hint: 'e.g., 160',
+                                      icon: Icons.height_rounded,
+                                    ),
+                                    validator: _validateHeightCm,
                                   ),
                                 ),
                               ],
@@ -847,6 +1077,24 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
                                 onChanged: (val) =>
                                     setState(() => _isFirstTimeMom = val),
                               ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _lmpDateController,
+                              readOnly: true,
+                              onTap: _pickLastMenstrualDate,
+                              decoration: _inputDecoration(
+                                label: 'Last Menstrual Period (LMP) *',
+                                hint: 'Tap to pick date',
+                                icon: Icons.event_repeat_rounded,
+                                suffixIcon: const Icon(
+                                  Icons.arrow_drop_down_rounded,
+                                  color: _rosePrimary,
+                                ),
+                              ),
+                              validator: (v) => (v == null || v.trim().isEmpty)
+                                  ? 'Please pick your LMP date'
+                                  : null,
                             ),
                             const SizedBox(height: 12),
                             TextFormField(
@@ -1002,7 +1250,9 @@ class _MomIntakeFormScreenState extends State<MomIntakeFormScreen> {
                             label: Text(
                               _isGenerating
                                   ? 'Saving...'
-                                  : 'Save Health Form',
+                                  : (_isUpdatingExisting
+                                      ? 'Update Health Form'
+                                      : 'Save Health Form'),
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
