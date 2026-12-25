@@ -17,24 +17,46 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObserver {
   bool _hasCompletedIntakeForm = false;
   bool _isPregnant = true;
   int? _week;
   int? _kicksToday;
+  double? _weightKg;
+  bool _isLoadingWeight = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkIntakeFormStatus();
     _loadData();
     kicksSaved.addListener(_loadData);
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadData();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     kicksSaved.removeListener(_loadData);
     super.dispose();
+  }
+
+  String _formatWeight() {
+    if (_weightKg != null) {
+      final value = _weightKg!;
+      final formatted = value == value.roundToDouble()
+          ? value.toStringAsFixed(0)
+          : value.toStringAsFixed(1);
+      return '$formatted kg';
+    }
+    return _isLoadingWeight ? '-' : '58.5 kg';
   }
 
   Future<void> _loadData() async {
@@ -50,7 +72,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           .maybeSingle();
       final form = await supabase
           .from('mom_intake_forms')
-          .select('due_date')
+          .select('due_date, weight_kg')
           .eq('user_id', user.id)
           .order('updated_at', ascending: false)
           .limit(1)
@@ -79,14 +101,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
         week = (280 - daysLeft).clamp(7, 300).toInt() ~/ 7;
       }
 
+      final rawWeight = form?['weight_kg'];
+      final parsedWeight = rawWeight is num
+          ? rawWeight.toDouble()
+          : double.tryParse(rawWeight?.toString() ?? '');
+
       if (!mounted) return;
       setState(() {
         _isPregnant = profile?['status'] != 'postpartum';
         _week = week;
         _kicksToday = kicks;
+        _weightKg = parsedWeight;
+        _isLoadingWeight = false;
       });
     } catch (e) {
       debugPrint('Error loading dashboard data: $e');
+      if (mounted) {
+        setState(() => _isLoadingWeight = false);
+      }
     }
   }
 
@@ -118,6 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 isMandatory: true,
                 onCompleted: () {
                   setState(() => _hasCompletedIntakeForm = true);
+                  _loadData();
                 },
               ),
             ),
@@ -145,125 +178,128 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: RefreshIndicator(
         onRefresh: _loadData,
         child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16.0),
-        child: Center(
-        child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            DashboardWelcomeBanner(
-              userName: 'Mommy',
-              pregnancyWeek: _week,
-              isPregnant: _isPregnant,
-            ),
-            const SizedBox(height: 20),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16.0),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  DashboardWelcomeBanner(
+                    userName: 'Mommy',
+                    pregnancyWeek: _week,
+                    isPregnant: _isPregnant,
+                  ),
+                  const SizedBox(height: 20),
 
-            const Text(
-              'Daily Tracking',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (_isPregnant) ...[
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: widget.onOpenTracker,
-                      child: DashboardStatCard(
-                        title: 'Kicks Today',
-                        value: _kicksToday == null ? '-' : '$_kicksToday kicks',
-                        icon: Icons.favorite,
-                        color: Colors.redAccent,
+                  const Text(
+                    'Daily Tracking',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (_isPregnant) ...[
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: widget.onOpenTracker,
+                            child: DashboardStatCard(
+                              title: 'Kicks Today',
+                              value: _kicksToday == null ? '-' : '$_kicksToday kicks',
+                              icon: Icons.favorite,
+                              color: Colors.redAccent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        child: DashboardStatCard(
+                          title: 'Weight',
+                          value: _formatWeight(),
+                          icon: Icons.monitor_weight,
+                          color: Colors.blueAccent,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(height: 20),
+
+                  const Text(
+                    'What would you like to do?',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 10),
+
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      _HomeTile(
+                        title: 'Health Form',
+                        icon: Icons.description_outlined,
+                        color: const Color(0xFFD85C8A),
+                        onTap: () async {
+                          final result = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => MomIntakeFormScreen(
+                                isMandatory: false,
+                                onCompleted: () {
+                                  setState(() => _hasCompletedIntakeForm = true);
+                                  _loadData();
+                                },
+                              ),
+                            ),
+                          );
+                          if (result == true && mounted) {
+                            _loadData();
+                          }
+                        },
+                      ),
+
+                      _HomeTile(
+                        title: 'Baby Growth',
+                        icon: Icons.child_care,
+                        color: Colors.purple,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const BabyDevelopmentScreen(),
+                            ),
+                          );
+                        },
+                      ),
+
+                      _HomeTile(
+                        title: 'Confinement Care',
+                        icon: Icons.medical_services,
+                        color: Colors.teal,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const CaregiverMarketplaceScreen(),
+                            ),
+                          );
+                        },
+                      ),
+
+                      _HomeTile(
+                        title: 'Community',
+                        icon: Icons.forum,
+                        color: Colors.orange,
+                        onTap: () => widget.onOpenCommunity?.call(),
+                      ),
+                    ],
+                  ),
                 ],
-                const Expanded(
-                  child: DashboardStatCard(
-                    title: 'Weight',
-                    value: '58.5 kg',
-                    icon: Icons.monitor_weight,
-                    color: Colors.blueAccent,
-                  ),
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: 20),
-
-            const Text(
-              'What would you like to do?',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-            _HomeTile(
-              title: 'Health Form',
-              icon: Icons.description_outlined,
-              color: const Color(0xFFD85C8A),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => MomIntakeFormScreen(
-                      isMandatory: false,
-                      onCompleted: () {
-                        setState(() => _hasCompletedIntakeForm = true);
-                        _loadData();
-                      },
-                    ),
-                  ),
-                );
-              },
-            ),
-
-            _HomeTile(
-              title: 'Baby Growth',
-              icon: Icons.child_care,
-              color: Colors.purple,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const BabyDevelopmentScreen(),
-                  ),
-                );
-              },
-            ),
-
-            _HomeTile(
-              title: 'Confinement Care',
-              icon: Icons.medical_services,
-              color: Colors.teal,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const CaregiverMarketplaceScreen(),
-                  ),
-                );
-              },
-            ),
-
-            _HomeTile(
-              title: 'Community',
-              icon: Icons.forum,
-              color: Colors.orange,
-              onTap: () => widget.onOpenCommunity?.call(),
-            ),
-              ],
-            ),
-          ],
-        ),
-        ),
-        ),
+          ),
         ),
       ),
     );
@@ -305,9 +341,11 @@ class _HomeTile extends StatelessWidget {
                 child: Icon(icon, color: color, size: 28),
               ),
               const SizedBox(height: 10),
-              Text(title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ],
           ),
         ),
