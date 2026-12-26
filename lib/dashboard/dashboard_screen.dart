@@ -26,13 +26,15 @@ class _DashboardScreenState extends State<DashboardScreen>
   static const Color _bgBlush = Color(0xFFFFF5F8);
   static const Color _rosePrimary = Color(0xFFD85C8A);
   static const Color _roseDark = Color(0xFF9E3A60);
-  static const Color _roseSoft = Color(0xFFFDE4EC);
   static const Color _borderPink = Color(0xFFF2C6D6);
   static const Color _textDark = Color(0xFF3E2630);
   static const Color _textMuted = Color(0xFF8C6B78);
 
   bool _hasCompletedIntakeForm = false;
   bool _isPregnant = true;
+  bool _isLoadingWeight = true;
+  double? _weightKg;
+  String? _momName;
   int? _week;
   int? _kicksToday;
   String? _momName;
@@ -102,7 +104,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _loadData() async {
     final supabase = Supabase.instance.client;
     final user = supabase.auth.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      if (mounted) {
+        setState(() => _isLoadingWeight = false);
+      }
+      return;
+    }
 
     try {
       final profile = await supabase
@@ -128,21 +135,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           .gte('started_at', midnight.toUtc().toIso8601String());
       var kicks = 0;
       for (final row in sessions) {
-        kicks += row['kick_count'] as int;
-      }
-
-      final baby = await supabase.from('babies').select('name')
-          .eq('user_id', user.id).order('created_at', ascending: false)
-          .limit(1).maybeSingle();
-      // Needs the baby_measurements permission; keep '-' if it fails.
-      var babyWeight = '-';
-      try {
-        final m = await supabase.from('baby_measurements').select('weight_kg')
-            .eq('user_id', user.id).not('weight_kg', 'is', null)
-            .order('measured_at', ascending: false).limit(1).maybeSingle();
-        if (m != null) babyWeight = '${m['weight_kg']} kg';
-      } catch (e) {
-        debugPrint('Could not load baby weight: $e');
+        kicks += (row['kick_count'] as num?)?.toInt() ?? 0;
       }
 
       // Same 280-day calculation as the Tracker screen.
@@ -163,6 +156,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
       if (!mounted) return;
       setState(() {
+        _momName = form?['full_name'] as String?;
+        _weightKg = parsedWeight;
+        _isLoadingWeight = false;
         _isPregnant = profile?['status'] != 'postpartum';
         _week = week;
         _kicksToday = kicks;
@@ -389,7 +385,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Expanded(
                     child: GestureDetector(
                       onTap: widget.onOpenTracker,
-                      child: _StatCard(
+                      child: DashboardStatCard(
                         title: 'Kicks Today',
                         value: _kicksToday == null ? '-' : '$_kicksToday kicks',
                         icon: Icons.favorite,
@@ -399,10 +395,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                   const SizedBox(width: 10),
                 ],
-                Expanded(
-                  child: _StatCard(
+                const Expanded(
+                  child: DashboardStatCard(
                     title: 'Weight',
-                    value: _formatWeight(),
+                    value: '58.5 kg',
                     icon: Icons.monitor_weight,
                     color: Colors.blueAccent,
                   ),
@@ -411,77 +407,77 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
             const SizedBox(height: 20),
 
-            const Text(
-              'What would you like to do?',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-            _HomeTile(
-              title: 'Health Form',
-              icon: Icons.description_outlined,
-              color: const Color(0xFFD85C8A),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => MomIntakeFormScreen(
-                      isMandatory: false,
-                      onCompleted: () {
-                        setState(() => _hasCompletedIntakeForm = true);
-                        _loadData();
-                      },
+                    const Text(
+                      'What would you like to do?',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
-                  ),
-                );
-              },
-            ),
+                    const SizedBox(height: 10),
 
-            _HomeTile(
-              title: 'Baby Growth',
-              icon: Icons.child_care,
-              color: Colors.purple,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const BabyDevelopmentScreen(),
-                  ),
-                );
-              },
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        _HomeTile(
+                          title: 'Health Form',
+                          icon: Icons.description_outlined,
+                          color: const Color(0xFFD85C8A),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => MomIntakeFormScreen(
+                                  isMandatory: false,
+                                  onCompleted: () {
+                                    setState(() => _hasCompletedIntakeForm = true);
+                                    _loadData();
+                                  },
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        _HomeTile(
+                          title: 'Baby Growth',
+                          icon: Icons.child_care,
+                          color: Colors.purple,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const BabyDevelopmentScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        _HomeTile(
+                          title: 'Confinement Care',
+                          icon: Icons.medical_services,
+                          color: Colors.teal,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const CaregiverMarketplaceScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        _HomeTile(
+                          title: 'Community',
+                          icon: Icons.forum,
+                          color: Colors.orange,
+                          onTap: () => widget.onOpenCommunity?.call(),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-
-            _HomeTile(
-              title: 'Confinement Care',
-              icon: Icons.medical_services,
-              color: Colors.teal,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const CaregiverMarketplaceScreen(),
-                  ),
-                );
-              },
-            ),
-
-            _HomeTile(
-              title: 'Community',
-              icon: Icons.forum,
-              color: Colors.orange,
-              onTap: () => widget.onOpenCommunity?.call(),
-            ),
-              ],
-            ),
-          ],
-        ),
-        ),
-        ),
+          ),
         ),
         ),
       ),
@@ -521,34 +517,87 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _HomeTile extends StatelessWidget {
+class _ModernActionTile extends StatelessWidget {
   final String title;
+  final String subtitle;
   final IconData icon;
   final Color color;
+  final Color bgTint;
   final VoidCallback onTap;
 
-  const _HomeTile({
+  const _ModernActionTile({
     required this.title,
+    required this.subtitle,
     required this.icon,
     required this.color,
+    required this.bgTint,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 140,
-      child: Card(
+    return Container(
+      decoration: BoxDecoration(
         color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFF2C6D6).withValues(alpha: 0.65),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFD85C8A).withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
               children: [
-                Icon(icon, color: color, size: 30),
-                const SizedBox(height: 8),
-                Text(title, textAlign: TextAlign.center),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: bgTint,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(icon, color: color, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF3E2630),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF8C6B78),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
