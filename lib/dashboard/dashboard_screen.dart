@@ -35,6 +35,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool _isPregnant = true;
   int? _week;
   int? _kicksToday;
+  String? _momName;
+  double? _weightKg;
+  bool _isLoadingWeight = true;
 
   @override
   void initState() {
@@ -163,6 +166,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         _isPregnant = profile?['status'] != 'postpartum';
         _week = week;
         _kicksToday = kicks;
+        _momName = form?['full_name'] as String?;
+        _weightKg = parsedWeight;
+        _isLoadingWeight = false;
       });
     } catch (e) {
       debugPrint('Error loading dashboard data: $e');
@@ -182,6 +188,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           .from('mom_intake_forms')
           .select('id')
           .eq('user_id', user.id)
+          .limit(1)
           .maybeSingle();
 
       if (existing != null) {
@@ -382,7 +389,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Expanded(
                     child: GestureDetector(
                       onTap: widget.onOpenTracker,
-                      child: DashboardStatCard(
+                      child: _StatCard(
                         title: 'Kicks Today',
                         value: _kicksToday == null ? '-' : '$_kicksToday kicks',
                         icon: Icons.favorite,
@@ -392,10 +399,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                   const SizedBox(width: 10),
                 ],
-                const Expanded(
-                  child: DashboardStatCard(
+                Expanded(
+                  child: _StatCard(
                     title: 'Weight',
-                    value: '58.5 kg',
+                    value: _formatWeight(),
                     icon: Icons.monitor_weight,
                     color: Colors.blueAccent,
                   ),
@@ -476,92 +483,72 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         ),
         ),
+        ),
       ),
     );
   }
 }
 
-class _ModernActionTile extends StatelessWidget {
+class _StatCard extends StatelessWidget {
   final String title;
-  final String subtitle;
+  final String value;
   final IconData icon;
   final Color color;
-  final Color bgTint;
-  final VoidCallback onTap;
 
-  const _ModernActionTile({
+  const _StatCard({
     required this.title,
-    required this.subtitle,
+    required this.value,
     required this.icon,
     required this.color,
-    required this.bgTint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(height: 6),
+            Text(title),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeTile extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _HomeTile({
+    required this.title,
+    required this.icon,
+    required this.color,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
+    return SizedBox(
+      width: 140,
+      child: Card(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: const Color(0xFFF2C6D6).withValues(alpha: 0.65),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFD85C8A).withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
+            padding: const EdgeInsets.all(14),
+            child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: bgTint,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(icon, color: color, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF3E2630),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: Color(0xFF8C6B78),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                Icon(icon, color: color, size: 30),
+                const SizedBox(height: 8),
+                Text(title, textAlign: TextAlign.center),
               ],
             ),
           ),
