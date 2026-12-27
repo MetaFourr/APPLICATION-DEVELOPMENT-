@@ -30,6 +30,9 @@ String _time(DateTime d) => [d.hour, d.minute, d.second]
     .map((n) => n.toString().padLeft(2, '0'))
     .join(':');
 
+// Bumped after a kick count is saved so the dashboard reloads.
+final kicksSaved = ValueNotifier<int>(0);
+
 class PregnancyTrackingScreen extends StatefulWidget {
   const PregnancyTrackingScreen({super.key});
 
@@ -37,7 +40,11 @@ class PregnancyTrackingScreen extends StatefulWidget {
   State<PregnancyTrackingScreen> createState() => _PregnancyTrackingScreenState();
 }
 
-class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
+class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen>
+    with WidgetsBindingObserver {
+  // Calendar: the month on screen and the tapped day. Null follows today.
+  DateTime? _shownMonth;
+  DateTime? _selectedDay;
   // Device clock, refreshed every second.
   DateTime _now = DateTime.now();
   Timer? _clock;
@@ -71,14 +78,30 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadStatus();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
+      if (!mounted) return;
+      final now = DateTime.now();
+      final newDay = now.day != _now.day ||
+          now.month != _now.month ||
+          now.year != _now.year;
+      setState(() => _now = now);
+      if (newDay) _loadStatus(); // reload after midnight
     });
+  }
+
+  // Reload when the app is reopened, in case the due date changed.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    setState(() => _now = DateTime.now());
+    _loadStatus();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _clock?.cancel();
     super.dispose();
   }
@@ -140,6 +163,7 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
           'started_at': _kickTimes.first.toUtc().toIso8601String(),
           'ended_at': DateTime.now().toUtc().toIso8601String(),
         });
+        kicksSaved.value++;
         if (mounted) _resetKicks();
       }
     } catch (e) {
@@ -168,7 +192,6 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  // TODO: connect these to your navigation.
   void _todo(String name) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text('$name: not built yet')));
 
@@ -195,10 +218,17 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
                 ]),
               ),
               IconButton.outlined(
-                  onPressed: () => _todo('Calendar'),
+                  tooltip: 'Go to today',
+                  onPressed: () => setState(() {
+                        _shownMonth = null;
+                        _selectedDay = null;
+                        _selectedWeek = null;
+                      }),
                   icon: const Icon(Icons.calendar_month_outlined)),
             ]),
             const SizedBox(height: 24),
+            _calendarCard(),
+            const SizedBox(height: 20),
             if (_dueDate != null) ...[
               Row(children: [
                 for (var w = (_currentWeek - 2).clamp(1, 38).toInt(),
@@ -297,6 +327,111 @@ class _PregnancyTrackingScreenState extends State<PregnancyTrackingScreen> {
             ),
           ],
         ),
+        ),
+      ),
+    );
+  }
+
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  // What a calendar day means, using the same 280-day rule as above.
+  String _dayInfo(DateTime day) {
+    final due = _dueDate;
+    if (due == null) return 'Add your due date to see pregnancy weeks.';
+    final daysLeft = DateTime.utc(due.year, due.month, due.day)
+        .difference(DateTime.utc(day.year, day.month, day.day))
+        .inDays;
+    final days = 280 - daysLeft;
+    if (days < 0 || days > 300) return 'Outside this pregnancy.';
+    final left = daysLeft > 0
+        ? '$daysLeft days before your due date'
+        : (daysLeft == 0 ? 'Your due date' : '${-daysLeft} days past your due date');
+    return 'Week ${days ~/ 7}, day ${days % 7} · $left';
+  }
+
+  Widget _calendarCard() {
+    final month = _shownMonth ?? DateTime(_now.year, _now.month);
+    final selected = _selectedDay ?? _now;
+    final blanks = DateTime(month.year, month.month).weekday - 1; // Monday first
+    final dayCount = DateTime(month.year, month.month + 1, 0).day;
+
+    void move(int by) => setState(
+        () => _shownMonth = DateTime(month.year, month.month + by));
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: _box(radius: 12),
+      child: Column(children: [
+        Row(children: [
+          IconButton(
+              onPressed: () => move(-1), icon: const Icon(Icons.chevron_left)),
+          Expanded(
+            child: Center(
+              child: _t('${_months[month.month - 1]} ${month.year}', 16,
+                  w: FontWeight.w600),
+            ),
+          ),
+          IconButton(
+              onPressed: () => move(1), icon: const Icon(Icons.chevron_right)),
+        ]),
+        Row(children: [
+          for (final name in ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'])
+            Expanded(child: Center(child: _t(name, 11, color: _grey))),
+        ]),
+        const SizedBox(height: 4),
+        GridView.count(
+          crossAxisCount: 7,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          // Fixed row height, so wide browser windows do not get huge cells.
+          childAspectRatio:
+              ((MediaQuery.of(context).size.width - 66) / 7) / 42,
+          children: [
+            for (var i = 0; i < blanks; i++) const SizedBox(),
+            for (var d = 1; d <= dayCount; d++)
+              _dayCell(DateTime(month.year, month.month, d), selected),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _t(_date(selected), 13, w: FontWeight.w600),
+        _t(_dayInfo(selected), 12, color: _grey),
+        if (_dueDate != null) ...[
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: () => setState(() {
+              _shownMonth = DateTime(_dueDate!.year, _dueDate!.month);
+              _selectedDay = _dueDate;
+            }),
+            icon: const Icon(Icons.flag_outlined, color: _pink),
+            label: _t('Due date: ${_date(_dueDate!)}', 12, color: _pink),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _dayCell(DateTime day, DateTime selected) {
+    final isToday = _sameDay(day, _now);
+    final isDue = _dueDate != null && _sameDay(day, _dueDate!);
+    final isSelected = _sameDay(day, selected);
+    return InkWell(
+      onTap: () => setState(() => _selectedDay = day),
+      child: Center(
+        child: Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isToday ? _pink : (isSelected ? _pinkSoft : null),
+            border: isDue || isSelected
+                ? Border.all(color: _pink, width: isDue ? 2 : 1)
+                : null,
+          ),
+          child: isDue
+              ? Icon(Icons.flag, size: 18, color: isToday ? Colors.white : _pink)
+              : _t('${day.day}', 13, color: isToday ? Colors.white : _ink),
         ),
       ),
     );
