@@ -10,6 +10,7 @@ class Lesson {
   final IconData icon;
   final String description;
   final List<String> steps;
+  final String? youtubeUrl;
 
   Lesson({
     required this.title,
@@ -21,10 +22,11 @@ class Lesson {
     required this.icon,
     required this.description,
     required this.steps,
+    this.youtubeUrl,
   });
 }
 
-// Sample content
+// Sample content (replace URLs with your chosen pediatric/hospital videos)
 final List<Lesson> sampleLessons = [
   Lesson(
     title: "Your baby's first bath",
@@ -40,6 +42,8 @@ final List<Lesson> sampleLessons = [
       'Check the water & support baby\nUse warm, not hot water; support the head.',
       'Wash gently, then dry & dress\nClean creases carefully and keep baby warm.',
     ],
+    youtubeUrl:
+        'https://www.youtube.com/results?search_query=how+to+bathe+a+newborn+baby+pediatrician',
   ),
   Lesson(
     title: 'Breastfeeding: a comfortable latch',
@@ -55,6 +59,8 @@ final List<Lesson> sampleLessons = [
       'Bring baby to breast, nose level with nipple.',
       'Wait for a wide open mouth before latching.',
     ],
+    youtubeUrl:
+        'https://www.youtube.com/results?search_query=newborn+breastfeeding+latch+guide',
   ),
   Lesson(
     title: 'A safer space for sleep',
@@ -85,5 +91,7 @@ final List<Lesson> sampleLessons = [
       'Fold nappy waistband below the umbilical clamp.',
       'Keep the cord area clean, dry, and exposed to air.',
     ],
+    youtubeUrl:
+        'https://www.youtube.com/results?search_query=newborn+umbilical+cord+care+and+diaper+change',
   ),
 ];
