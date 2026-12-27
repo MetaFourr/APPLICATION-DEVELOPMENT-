@@ -808,6 +808,21 @@ class _AccountScreenState extends State<AccountScreen> {
     weightController.dispose();
   }
 
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: AppColor.cardColor,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: AppColor.borderColor),
+      boxShadow: [
+        BoxShadow(
+          color: AppColor.primaryPink.withValues(alpha: 0.05),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
   Widget _buildBabyCard(Map<String, dynamic> baby) {
     final name = baby['name']?.toString() ?? 'Baby';
     final dob = baby['date_of_birth']?.toString() ?? '';
@@ -817,19 +832,15 @@ class _AccountScreenState extends State<AccountScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColor.cardColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColor.borderColor),
-      ),
+      decoration: _cardDecoration(),
       child: Row(
         children: [
           _buildIconBadge(
             Icons.child_care_rounded,
-            AppColor.softPink,
-            AppColor.primaryPink,
+            AppColor.accentPeach,
+            AppColor.coralAccent,
           ),
-          const SizedBox(width: 13),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -839,7 +850,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: AppColor.textPrimary,
-                    fontSize: 15,
+                    fontSize: 15.5,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -847,7 +858,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   'Date of birth: ${dob.isEmpty ? 'Not provided' : dob}',
                   style: const TextStyle(
                     color: AppColor.textSecondary,
-                    fontSize: 12,
+                    fontSize: 12.5,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -856,7 +867,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   '${weight == null ? '' : '  •  Birth weight: $weight kg'}',
                   style: const TextStyle(
                     color: AppColor.textSecondary,
-                    fontSize: 12,
+                    fontSize: 12.5,
                   ),
                 ),
               ],
@@ -867,16 +878,24 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(String title, {IconData? icon}) {
     return Padding(
       padding: const EdgeInsets.only(top: 22, bottom: 10),
-      child: Text(
-        title,
-        style: const TextStyle(
-          color: AppColor.textPrimary,
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-        ),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppColor.textPrimary,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (icon != null) ...[
+            const SizedBox(width: 6),
+            Icon(icon, size: 17, color: AppColor.primaryPink),
+          ],
+        ],
       ),
     );
   }
@@ -891,43 +910,58 @@ class _AccountScreenState extends State<AccountScreen> {
     Widget? trailing,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      decoration: BoxDecoration(
-        color: AppColor.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColor.borderColor),
-      ),
-      child: ListTile(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 13, vertical: 3),
-        leading: _buildIconBadge(
-          icon,
-          iconBackground ?? AppColor.softPink,
-          iconForeground ?? AppColor.primaryPink,
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            color: AppColor.textPrimary,
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: _cardDecoration(),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                _buildIconBadge(
+                  icon,
+                  iconBackground ?? AppColor.softPink,
+                  iconForeground ?? AppColor.primaryPink,
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          color: AppColor.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            color: AppColor.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                trailing ??
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColor.textSecondary,
+                    ),
+              ],
+            ),
           ),
         ),
-        subtitle: subtitle == null
-            ? null
-            : Text(
-                subtitle,
-                style: const TextStyle(
-                  color: AppColor.textSecondary,
-                  fontSize: 12,
-                ),
-              ),
-        trailing: trailing ??
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColor.textSecondary,
-            ),
-        onTap: onTap,
       ),
     );
   }
@@ -961,10 +995,7 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       await supabase.auth.signOut();
       if (!mounted) return;
-      if (!mounted) return;
 
-      // Remove every authenticated page from the navigation stack
-      // and return directly to the app's actual login screen.
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(
           builder: (_) => const LoginScreen(),
@@ -1025,14 +1056,26 @@ class _AccountScreenState extends State<AccountScreen> {
       appBar: AppBar(
         backgroundColor: AppColor.bgColor,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        title: const Text(
-          'My Account',
-          style: TextStyle(
-            color: AppColor.textPrimary,
-            fontSize: 21,
-            fontWeight: FontWeight.bold,
-          ),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'My Account',
+              style: TextStyle(
+                color: AppColor.textPrimary,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(width: 7),
+            Icon(
+              Icons.spa_rounded,
+              color: AppColor.primaryPink,
+              size: 20,
+            ),
+          ],
         ),
       ),
       body: _isLoadingProfile
@@ -1045,32 +1088,47 @@ class _AccountScreenState extends State<AccountScreen> {
               color: AppColor.primaryPink,
               onRefresh: _loadUserAndBabies,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
                 children: [
+                  // Profile hero card
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppColor.cardColor,
+                      gradient: AppColor.profileCardGradient,
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(color: AppColor.borderColor),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColor.primaryPink.withValues(alpha: 0.08),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: Row(
                       children: [
                         Stack(
                           children: [
-                            CircleAvatar(
-                              radius: 34,
-                              backgroundColor: AppColor.softPink,
-                              backgroundImage: _avatarUrl == null
-                                  ? null
-                                  : NetworkImage(_avatarUrl!),
-                              child: _avatarUrl == null
-                                  ? const Icon(
-                                      Icons.person_rounded,
-                                      color: AppColor.primaryPink,
-                                      size: 36,
-                                    )
-                                  : null,
+                            Container(
+                              padding: const EdgeInsets.all(2.5),
+                              decoration: const BoxDecoration(
+                                gradient: AppColor.avatarGradient,
+                                shape: BoxShape.circle,
+                              ),
+                              child: CircleAvatar(
+                                radius: 33,
+                                backgroundColor: AppColor.softPink,
+                                backgroundImage: _avatarUrl == null
+                                    ? null
+                                    : NetworkImage(_avatarUrl!),
+                                child: _avatarUrl == null
+                                    ? const Icon(
+                                        Icons.person_rounded,
+                                        color: AppColor.primaryPink,
+                                        size: 36,
+                                      )
+                                    : null,
+                              ),
                             ),
                             Positioned(
                               right: 0,
@@ -1080,14 +1138,18 @@ class _AccountScreenState extends State<AccountScreen> {
                                 borderRadius: BorderRadius.circular(20),
                                 child: Container(
                                   padding: const EdgeInsets.all(6),
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     color: AppColor.primaryPink,
                                     shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
                                   ),
                                   child: _isUploadingAvatar
                                       ? const SizedBox(
-                                          width: 13,
-                                          height: 13,
+                                          width: 12,
+                                          height: 12,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
                                             color: Colors.white,
@@ -1096,7 +1158,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                       : const Icon(
                                           Icons.camera_alt_rounded,
                                           color: Colors.white,
-                                          size: 14,
+                                          size: 13,
                                         ),
                                 ),
                               ),
@@ -1114,63 +1176,87 @@ class _AccountScreenState extends State<AccountScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: AppColor.textPrimary,
-                                  fontSize: 17,
+                                  fontSize: 18,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 3),
                               Text(
                                 _userEmail,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: AppColor.textSecondary,
-                                  fontSize: 12,
+                                  fontSize: 12.5,
                                 ),
                               ),
-                              const SizedBox(height: 7),
+                              const SizedBox(height: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
+                                  horizontal: 10,
+                                  vertical: 4.5,
                                 ),
                                 decoration: BoxDecoration(
                                   color: AppColor.softPink,
                                   borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  _statusLabel(_status),
-                                  style: const TextStyle(
-                                    color: AppColor.primaryPink,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
+                                  border: Border.all(
+                                    color: AppColor.borderColor,
                                   ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.favorite_rounded,
+                                      size: 12,
+                                      color: AppColor.primaryPink,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      _status.toLowerCase() == 'pregnant'
+                                          ? '${_statusLabel(_status)} • $_dueDate'
+                                          : _statusLabel(_status),
+                                      style: const TextStyle(
+                                        color: AppColor.primaryPink,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Edit profile',
-                          onPressed: _editProfileDialog,
-                          icon: const Icon(
-                            Icons.edit_rounded,
-                            color: AppColor.primaryPink,
+                        const SizedBox(width: 8),
+                        Material(
+                          color: AppColor.primaryPink,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: _editProfileDialog,
+                            child: const Padding(
+                              padding: EdgeInsets.all(10),
+                              child: Icon(
+                                Icons.edit_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
 
-                  _buildSectionTitle('My Baby / Babies'),
+                  _buildSectionTitle(
+                    'My Baby / Babies',
+                    icon: Icons.favorite_rounded,
+                  ),
                   if (_babies.isEmpty)
                     Container(
                       padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColor.cardColor,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColor.borderColor),
-                      ),
+                      decoration: _cardDecoration(),
                       child: const Column(
                         children: [
                           Icon(
@@ -1252,7 +1338,6 @@ class _AccountScreenState extends State<AccountScreen> {
                     subtitle: _selectedLanguage,
                     onTap: _showLanguageDialog,
                   ),
-
                   _buildMenuTile(
                     icon: Icons.lock_outline_rounded,
                     title: 'Password & Security',
