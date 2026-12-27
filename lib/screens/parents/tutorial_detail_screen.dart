@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../models/lesson_model.dart';
 
 class TutorialDetailScreen extends StatefulWidget {
@@ -58,6 +59,28 @@ class _TutorialDetailScreenState extends State<TutorialDetailScreen> {
     );
   }
 
+  Future<void> _openExternalVideo() async {
+    final rawUrl = widget.lesson.youtubeUrl?.trim();
+    if (rawUrl == null || rawUrl.isEmpty) {
+      _showRoseSnack('No external video link for this lesson yet.');
+      return;
+    }
+
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null || !uri.hasScheme) {
+      _showRoseSnack('Invalid video link.');
+      return;
+    }
+
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && mounted) {
+      _showRoseSnack('Could not open YouTube.');
+    }
+  }
+
   void _toggleBookmark() {
     setState(() {
       widget.lesson.isSaved = !widget.lesson.isSaved;
@@ -93,6 +116,7 @@ class _TutorialDetailScreenState extends State<TutorialDetailScreen> {
     });
 
     if (_isPlaying) {
+      _timer?.cancel();
       _timer = Timer.periodic(const Duration(milliseconds: 150), (timer) {
         if (!mounted) return;
         setState(() {
@@ -120,6 +144,11 @@ class _TutorialDetailScreenState extends State<TutorialDetailScreen> {
   double get _stepsCompletionRatio {
     if (widget.lesson.steps.isEmpty) return 0.0;
     return _checkedSteps.length / widget.lesson.steps.length;
+  }
+
+  bool get _hasYoutubeUrl {
+    final url = widget.lesson.youtubeUrl?.trim();
+    return url != null && url.isNotEmpty;
   }
 
   @override
@@ -210,7 +239,8 @@ class _TutorialDetailScreenState extends State<TutorialDetailScreen> {
               if (widget.lesson.isSaved)
                 _buildBadge(Icons.bookmark_rounded, 'Saved', isHighlighted: true),
               if (widget.lesson.isCompleted)
-                _buildBadge(Icons.check_circle_rounded, 'Completed', isHighlighted: true),
+                _buildBadge(Icons.check_circle_rounded, 'Completed',
+                    isHighlighted: true),
             ],
           ),
           const SizedBox(height: 18),
@@ -349,6 +379,31 @@ class _TutorialDetailScreenState extends State<TutorialDetailScreen> {
               ),
             ),
           ),
+
+          if (_hasYoutubeUrl) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: OutlinedButton.icon(
+                onPressed: _openExternalVideo,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _primaryPink,
+                  backgroundColor: _cardColor,
+                  side: const BorderSide(color: _primaryPink),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: const Text(
+                  'Watch full tutorial on YouTube',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+
           const SizedBox(height: 18),
 
           // Author & Description Card
@@ -421,7 +476,8 @@ class _TutorialDetailScreenState extends State<TutorialDetailScreen> {
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: _showTranscript ? _primaryPink : _softPink,
                     borderRadius: BorderRadius.circular(12),
@@ -460,7 +516,8 @@ class _TutorialDetailScreenState extends State<TutorialDetailScreen> {
                     value: _stepsCompletionRatio,
                     minHeight: 6,
                     backgroundColor: _softPink,
-                    valueColor: const AlwaysStoppedAnimation<Color>(_primaryPink),
+                    valueColor:
+                        const AlwaysStoppedAnimation<Color>(_primaryPink),
                   ),
                 ),
               ),
