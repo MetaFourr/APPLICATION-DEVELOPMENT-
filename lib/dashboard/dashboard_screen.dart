@@ -22,7 +22,6 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen>
     with WidgetsBindingObserver {
-  // Soft Rose-Blush Palette (matches MomIntakeFormScreen)
   static const Color _bgBlush = Color(0xFFFFF5F8);
   static const Color _rosePrimary = Color(0xFFD85C8A);
   static const Color _roseDark = Color(0xFF9E3A60);
@@ -37,6 +36,19 @@ class _DashboardScreenState extends State<DashboardScreen>
   String? _momName;
   int? _week;
   int? _kicksToday;
+
+  String? _selectedMood;
+  final List<String> _moods = ['Good', 'Tired', 'Nauseous', 'Back pain'];
+
+  String _appointmentTitle = 'Next antenatal visit';
+  String _appointmentDateText = 'Tue, Jan 5 · 9:00 AM · KKM';
+  String _appointmentNote = 'Bring Buku Pink & IC';
+
+  final Map<String, bool> _checklist = {
+    'Take prenatal vitamins': false,
+    'Drink 2L water': false,
+    'Log baby kicks': false,
+  };
 
   @override
   void initState() {
@@ -78,6 +90,43 @@ class _DashboardScreenState extends State<DashboardScreen>
     return full.split(' ').first;
   }
 
+  String _trimesterLabel(int week) {
+    if (week <= 13) return '1st Trimester';
+    if (week <= 27) return '2nd Trimester';
+    return '3rd Trimester';
+  }
+
+  String _babySizeComparison(int? week) {
+    if (!_isPregnant) return 'Postpartum';
+    if (week == null) return 'Set due date';
+    if (week <= 8) return 'Raspberry';
+    if (week <= 12) return 'Lime';
+    if (week <= 16) return 'Avocado';
+    if (week <= 20) return 'Banana';
+    if (week <= 24) return 'Papaya';
+    if (week <= 28) return 'Eggplant';
+    if (week <= 32) return 'Squash';
+    if (week <= 36) return 'Honeydew';
+    return 'Watermelon';
+  }
+
+  String _dailyTip() {
+    final w = _week;
+    if (!_isPregnant) {
+      return 'Short rests, hydration, and accepting help support recovery.';
+    }
+    if (w == null) {
+      return 'Add your due date in Health Form to unlock weekly tips.';
+    }
+    if (w < 14) {
+      return 'Small, frequent meals and keeping crackers nearby ease nausea.';
+    }
+    if (w < 28) {
+      return 'Side-sleeping with a pillow between your knees eases back strain.';
+    }
+    return 'Evening kick counts help you spot changes in baby’s routine.';
+  }
+
   Future<void> _openIntakeForm({bool isMandatory = false}) async {
     final result = await Navigator.push<bool>(
       context,
@@ -95,6 +144,227 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
     if (result == true && mounted) {
       _loadData();
+    }
+  }
+
+  Future<void> _showChecklistSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                "Today's Checklist",
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: _textDark,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ..._checklist.entries.map(
+                (entry) => CheckboxListTile(
+                  value: entry.value,
+                  activeColor: _rosePrimary,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(
+                    entry.key,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: _textDark,
+                      decoration:
+                          entry.value ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  onChanged: (checked) {
+                    final next = checked ?? false;
+                    setModalState(() => _checklist[entry.key] = next);
+                    setState(() => _checklist[entry.key] = next);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showEditReminderSheet() async {
+    final titleCtrl = TextEditingController(text: _appointmentTitle);
+    final dateCtrl = TextEditingController(text: _appointmentDateText);
+    final noteCtrl = TextEditingController(text: _appointmentNote);
+
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Upcoming Checkup Reminder',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: _textDark,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: titleCtrl,
+              decoration: InputDecoration(
+                labelText: 'Clinic / Event',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: dateCtrl,
+              decoration: InputDecoration(
+                labelText: 'Date, Time & Location',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: noteCtrl,
+              decoration: InputDecoration(
+                labelText: 'Note (e.g. Bring Buku Pink)',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _rosePrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save Reminder'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      setState(() {
+        _appointmentTitle = titleCtrl.text.trim().isEmpty
+            ? _appointmentTitle
+            : titleCtrl.text.trim();
+        _appointmentDateText = dateCtrl.text.trim().isEmpty
+            ? _appointmentDateText
+            : dateCtrl.text.trim();
+        _appointmentNote = noteCtrl.text.trim();
+      });
+    }
+  }
+
+  Future<void> _showQuickWeightSheet() async {
+    final controller = TextEditingController(
+      text: _weightKg != null ? _weightKg!.toStringAsFixed(1) : '',
+    );
+    final updated = await showModalBottomSheet<double>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Update Weight (kg)',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: _textDark,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'e.g. 60.5',
+                suffixText: 'kg',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _rosePrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () {
+                  final val = double.tryParse(controller.text.trim());
+                  if (val != null && val > 20 && val < 300) {
+                    Navigator.pop(ctx, val);
+                  }
+                },
+                child: const Text('Save'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (updated != null && mounted) {
+      setState(() {
+        _weightKg = updated;
+        _isLoadingWeight = false;
+      });
     }
   }
 
@@ -122,7 +392,6 @@ class _DashboardScreenState extends State<DashboardScreen>
           .limit(1)
           .maybeSingle();
 
-      // Kicks saved since midnight, phone time.
       final now = DateTime.now();
       final midnight = DateTime(now.year, now.month, now.day);
       final sessions = await supabase
@@ -135,7 +404,6 @@ class _DashboardScreenState extends State<DashboardScreen>
         kicks += (row['kick_count'] as num?)?.toInt() ?? 0;
       }
 
-      // Same 280-day calculation as the Tracker screen.
       final due =
           DateTime.tryParse(form?['due_date'] ?? profile?['due_date'] ?? '');
       int? week;
@@ -159,6 +427,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         _isPregnant = profile?['status'] != 'postpartum';
         _week = week;
         _kicksToday = kicks;
+        if (kicks > 0) {
+          _checklist['Log baby kicks'] = true;
+        }
       });
     } catch (e) {
       debugPrint('Error loading dashboard data: $e');
@@ -199,7 +470,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    final double progress = _week != null ? (_week! / 40).clamp(0.0, 1.0) : 0.0;
+    final double progress =
+        _week != null ? (_week! / 40).clamp(0.0, 1.0) : 0.0;
+    final completedCount = _checklist.values.where((done) => done).length;
 
     return Scaffold(
       backgroundColor: _bgBlush,
@@ -216,7 +489,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Clean Top Header
+                    // 1. Header
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -259,8 +532,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
-                                width: 8,
-                                height: 8,
+                                width: 7,
+                                height: 7,
                                 decoration: const BoxDecoration(
                                   color: _rosePrimary,
                                   shape: BoxShape.circle,
@@ -283,93 +556,210 @@ class _DashboardScreenState extends State<DashboardScreen>
 
                     const SizedBox(height: 18),
 
-                    // 2. Simple Hero Greeting Card
+                    // 2. Hero Card + Single-Row Mood Check-in
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(22),
+                      padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [Color(0xFFE97CA5), Color(0xFFC84B7A)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(22),
                         boxShadow: [
                           BoxShadow(
-                            color: _rosePrimary.withValues(alpha: 0.28),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
+                            color: _rosePrimary.withValues(alpha: 0.25),
+                            blurRadius: 18,
+                            offset: const Offset(0, 9),
                           ),
                         ],
                       ),
-                      child: Stack(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Positioned(
-                            right: -10,
-                            top: -12,
-                            child: Icon(
-                              Icons.local_florist_rounded,
-                              size: 96,
-                              color: Colors.white.withValues(alpha: 0.16),
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'Welcome back, ${_greetingName()} 👋',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: -0.2,
+                              Expanded(
+                                child: Text(
+                                  'Welcome back, ${_greetingName()} 👋',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'How are you feeling today?',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.92),
-                                  fontSize: 13.5,
-                                  height: 1.35,
+                              InkWell(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const BabyDevelopmentScreen(),
+                                  ),
+                                ),
+                                child: Text(
+                                  '${_babySizeComparison(_week)} →',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
-                              if (_week != null) ...[
-                                const SizedBox(height: 14),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: LinearProgressIndicator(
-                                    value: progress,
-                                    minHeight: 7,
-                                    backgroundColor:
-                                        Colors.white.withValues(alpha: 0.28),
-                                    valueColor:
-                                        const AlwaysStoppedAnimation<Color>(
-                                      Colors.white,
+                            ],
+                          ),
+                          if (_week != null) ...[
+                            const SizedBox(height: 12),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 6.5,
+                                backgroundColor:
+                                    Colors.white.withValues(alpha: 0.28),
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Week $_week of 40 · ${_trimesterLabel(_week!)}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: _moods.map((mood) {
+                                final selected = _selectedMood == mood;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: Material(
+                                    color: selected
+                                        ? Colors.white
+                                        : const Color(0xFF84294D),
+                                    borderRadius: BorderRadius.circular(18),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(18),
+                                      onTap: () => setState(() {
+                                        _selectedMood =
+                                            selected ? null : mood;
+                                      }),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        child: Text(
+                                          mood,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: selected
+                                                ? _roseDark
+                                                : Colors.white,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Week $_week of 40',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.88),
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ],
+                                );
+                              }).toList(),
+                            ),
                           ),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
 
+                    // 3. Upcoming Checkup Reminder
+                    InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: _showEditReminderSheet,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: _borderPink.withValues(alpha: 0.75),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: _rosePrimary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.event_available_rounded,
+                                color: _roseDark,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _appointmentTitle,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: _textDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _appointmentNote.isEmpty
+                                        ? _appointmentDateText
+                                        : '$_appointmentDateText · $_appointmentNote',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: _textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Text(
+                              'Edit',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _rosePrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // 4. Daily Tracking
                     const Text(
                       'Daily Tracking',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -383,90 +773,192 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 value: _kicksToday == null
                                     ? '-'
                                     : '$_kicksToday kicks',
+                                hint: 'Log',
                                 icon: Icons.favorite,
                                 color: Colors.redAccent,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
                         ],
                         Expanded(
-                          child: DashboardStatCard(
-                            title: 'Weight',
-                            value: _formatWeight(),
-                            icon: Icons.monitor_weight,
-                            color: Colors.blueAccent,
+                          child: GestureDetector(
+                            onTap: _showQuickWeightSheet,
+                            child: DashboardStatCard(
+                              title: 'Weight',
+                              value: _formatWeight(),
+                              hint: 'Update',
+                              icon: Icons.monitor_weight,
+                              color: Colors.blueAccent,
+                            ),
                           ),
                         ),
                       ],
                     ),
+
                     const SizedBox(height: 20),
 
+                    // 5. Compact 2x2 Action Grid
                     const Text(
                       'What would you like to do?',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                      ),
                     ),
                     const SizedBox(height: 10),
-
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 12,
-                      runSpacing: 12,
+                    Row(
                       children: [
-                        _HomeTile(
-                          title: 'Health Form',
-                          icon: Icons.description_outlined,
-                          color: const Color(0xFFD85C8A),
-                          onTap: () {
-                            Navigator.push(
+                        Expanded(
+                          child: _CompactTile(
+                            title: 'Health Form',
+                            icon: Icons.description_outlined,
+                            color: _rosePrimary,
+                            onTap: () => _openIntakeForm(isMandatory: false),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _CompactTile(
+                            title: 'Baby Growth',
+                            icon: Icons.child_care,
+                            color: Colors.purple,
+                            onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => MomIntakeFormScreen(
-                                  isMandatory: false,
-                                  onCompleted: () {
-                                    setState(() => _hasCompletedIntakeForm = true);
-                                    _loadData();
-                                  },
-                                ),
+                                builder: (_) => const BabyDevelopmentScreen(),
                               ),
-                            );
-                          },
-                        ),
-                        _HomeTile(
-                          title: 'Baby Growth',
-                          icon: Icons.child_care,
-                          color: Colors.purple,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const BabyDevelopmentScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                        _HomeTile(
-                          title: 'Confinement Care',
-                          icon: Icons.medical_services,
-                          color: Colors.teal,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const CaregiverMarketplaceScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                        _HomeTile(
-                          title: 'Community',
-                          icon: Icons.forum,
-                          color: Colors.orange,
-                          onTap: () => widget.onOpenCommunity?.call(),
+                            ),
+                          ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _CompactTile(
+                            title: 'Confinement',
+                            icon: Icons.medical_services,
+                            color: Colors.teal,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const CaregiverMarketplaceScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _CompactTile(
+                            title: 'Community',
+                            icon: Icons.forum,
+                            color: Colors.orange,
+                            onTap: () => widget.onOpenCommunity?.call(),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // 6. Slim Checklist Summary
+                    InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: _showChecklistSheet,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: _borderPink.withValues(alpha: 0.75),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              completedCount == _checklist.length
+                                  ? Icons.check_circle_rounded
+                                  : Icons.checklist_rounded,
+                              color: _roseDark,
+                              size: 21,
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text(
+                                "Today's Checklist",
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textDark,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '$completedCount/${_checklist.length} done',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: _rosePrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: _textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // 7. Daily Tip
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: _borderPink.withValues(alpha: 0.75),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: _rosePrimary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: const Icon(
+                              Icons.lightbulb_outline_rounded,
+                              color: _roseDark,
+                              size: 19,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _week != null
+                                  ? 'Week $_week tip: ${_dailyTip()}'
+                                  : _dailyTip(),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: _textDark,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -482,6 +974,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 class DashboardStatCard extends StatelessWidget {
   final String title;
   final String value;
+  final String? hint;
   final IconData icon;
   final Color color;
 
@@ -489,6 +982,7 @@ class DashboardStatCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.value,
+    this.hint,
     required this.icon,
     required this.color,
   });
@@ -501,39 +995,47 @@ class DashboardStatCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFF2C6D6).withValues(alpha: 0.7),
+          color: const Color(0xFFF2C6D6).withValues(alpha: 0.75),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFD85C8A).withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, color: color, size: 22),
+            child: Icon(icon, color: color, size: 20),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF8C6B78),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF8C6B78),
+                        ),
+                      ),
+                    ),
+                    if (hint != null)
+                      Text(
+                        hint!,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFD85C8A),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -541,7 +1043,7 @@ class DashboardStatCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF3E2630),
                   ),
@@ -555,13 +1057,13 @@ class DashboardStatCard extends StatelessWidget {
   }
 }
 
-class _HomeTile extends StatelessWidget {
+class _CompactTile extends StatelessWidget {
   final String title;
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
 
-  const _HomeTile({
+  const _CompactTile({
     required this.title,
     required this.icon,
     required this.color,
@@ -570,52 +1072,44 @@ class _HomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 156,
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: const Color(0xFFF2C6D6).withValues(alpha: 0.7),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFD85C8A).withValues(alpha: 0.05),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
-                ),
-              ],
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: const Color(0xFFF2C6D6).withValues(alpha: 0.75),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(icon, color: color, size: 24),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(height: 10),
-                Text(
+                child: Icon(icon, color: color, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
                   title,
-                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF3E2630),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
