@@ -22,12 +22,15 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen>
     with WidgetsBindingObserver {
-  static const Color _bgBlush = Color(0xFFFFF5F8);
-  static const Color _rosePrimary = Color(0xFFD85C8A);
+  // Soft pastel pink palette (no plain white surfaces)
+  static const Color _bgBlush = Color(0xFFFCEEF2);
+  static const Color _cardPastel = Color(0xFFFDE8EF);
+  static const Color _rosePrimary = Color(0xFFD85A82);
   static const Color _roseDark = Color(0xFF9E3A60);
-  static const Color _borderPink = Color(0xFFF2C6D6);
+  static const Color _borderPink = Color(0xFFF0C2D1);
   static const Color _textDark = Color(0xFF3E2630);
   static const Color _textMuted = Color(0xFF8C6B78);
+  static const Color _onRoseLight = Color(0xFFFFF0F5);
 
   bool _hasCompletedIntakeForm = false;
   bool _isPregnant = true;
@@ -150,7 +153,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _showChecklistSheet() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: _cardPastel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -206,7 +209,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: _cardPastel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -234,8 +237,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               controller: titleCtrl,
               decoration: InputDecoration(
                 labelText: 'Clinic / Event',
+                filled: true,
+                fillColor: _bgBlush,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _borderPink),
                 ),
               ),
             ),
@@ -244,8 +250,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               controller: dateCtrl,
               decoration: InputDecoration(
                 labelText: 'Date, Time & Location',
+                filled: true,
+                fillColor: _bgBlush,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _borderPink),
                 ),
               ),
             ),
@@ -254,8 +263,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               controller: noteCtrl,
               decoration: InputDecoration(
                 labelText: 'Note (e.g. Bring Buku Pink)',
+                filled: true,
+                fillColor: _bgBlush,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _borderPink),
                 ),
               ),
             ),
@@ -299,7 +311,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final updated = await showModalBottomSheet<double>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: _cardPastel,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -330,8 +342,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               decoration: InputDecoration(
                 hintText: 'e.g. 60.5',
                 suffixText: 'kg',
+                filled: true,
+                fillColor: _bgBlush,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _borderPink),
                 ),
               ),
             ),
@@ -476,9 +491,72 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return Scaffold(
       backgroundColor: _bgBlush,
+      appBar: AppBar(
+        backgroundColor: _rosePrimary,
+        elevation: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'HiMommy!',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: _onRoseLight,
+                letterSpacing: -0.3,
+              ),
+            ),
+            Text(
+              _isPregnant
+                  ? 'Your pregnancy companion'
+                  : 'Your postpartum companion',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFFFFDCE8),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: _cardPastel,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: _borderPink.withValues(alpha: 0.9),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: _rosePrimary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _isPregnant ? 'Expecting' : 'Postpartum',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _roseDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           color: _rosePrimary,
+          backgroundColor: _cardPastel,
           onRefresh: _loadData,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -489,74 +567,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Header
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'HiMommy!',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: _textDark,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                            Text(
-                              _isPregnant
-                                  ? 'Your pregnancy companion'
-                                  : 'Your postpartum companion',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: _textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: _borderPink.withValues(alpha: 0.8),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: const BoxDecoration(
-                                  color: _rosePrimary,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                _isPregnant ? 'Expecting' : 'Postpartum',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: _roseDark,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 18),
-
-                    // 2. Hero Card + Single-Row Mood Check-in
+                    // 1. Hero Card + Single-Row Mood Check-in
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
@@ -585,7 +596,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 child: Text(
                                   'Welcome back, ${_greetingName()} 👋',
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: _onRoseLight,
                                     fontSize: 19,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -602,7 +613,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 child: Text(
                                   '${_babySizeComparison(_week)} →',
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: _onRoseLight,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -618,9 +629,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 value: progress,
                                 minHeight: 6.5,
                                 backgroundColor:
-                                    Colors.white.withValues(alpha: 0.28),
+                                    _onRoseLight.withValues(alpha: 0.28),
                                 valueColor: const AlwaysStoppedAnimation<Color>(
-                                  Colors.white,
+                                  _onRoseLight,
                                 ),
                               ),
                             ),
@@ -628,7 +639,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             Text(
                               'Week $_week of 40 · ${_trimesterLabel(_week!)}',
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: _onRoseLight,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -644,7 +655,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   padding: const EdgeInsets.only(right: 8),
                                   child: Material(
                                     color: selected
-                                        ? Colors.white
+                                        ? _cardPastel
                                         : const Color(0xFF84294D),
                                     borderRadius: BorderRadius.circular(18),
                                     child: InkWell(
@@ -665,7 +676,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                             fontWeight: FontWeight.w700,
                                             color: selected
                                                 ? _roseDark
-                                                : Colors.white,
+                                                : _onRoseLight,
                                           ),
                                         ),
                                       ),
@@ -681,7 +692,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
                     const SizedBox(height: 20),
 
-                    // 3. Upcoming Checkup Reminder
+                    // 2. Upcoming Checkup Reminder
                     InkWell(
                       borderRadius: BorderRadius.circular(18),
                       onTap: _showEditReminderSheet,
@@ -689,10 +700,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                         width: double.infinity,
                         padding: const EdgeInsets.all(15),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: _cardPastel,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: _borderPink.withValues(alpha: 0.75),
+                            color: _borderPink.withValues(alpha: 0.9),
                           ),
                         ),
                         child: Row(
@@ -700,7 +711,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: _rosePrimary.withValues(alpha: 0.12),
+                                color: _rosePrimary.withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: const Icon(
@@ -752,7 +763,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
                     const SizedBox(height: 20),
 
-                    // 4. Daily Tracking
+                    // 3. Daily Tracking
                     const Text(
                       'Daily Tracking',
                       style: TextStyle(
@@ -798,7 +809,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
                     const SizedBox(height: 20),
 
-                    // 5. Compact 2x2 Action Grid
+                    // 4. Compact 2x2 Action Grid
                     const Text(
                       'What would you like to do?',
                       style: TextStyle(
@@ -854,10 +865,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                         const SizedBox(width: 12),
                         Expanded(
                           child: _CompactTile(
-                            title: 'Community',
-                            icon: Icons.forum,
-                            color: Colors.orange,
-                            onTap: () => widget.onOpenCommunity?.call(),
+                            title:
+                                'Checklist ($completedCount/${_checklist.length})',
+                            icon: Icons.check_circle_outline,
+                            color: _rosePrimary,
+                            onTap: _showChecklistSheet,
                           ),
                         ),
                       ],
@@ -865,96 +877,55 @@ class _DashboardScreenState extends State<DashboardScreen>
 
                     const SizedBox(height: 20),
 
-                    // 6. Slim Checklist Summary
-                    InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: _showChecklistSheet,
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: _borderPink.withValues(alpha: 0.75),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              completedCount == _checklist.length
-                                  ? Icons.check_circle_rounded
-                                  : Icons.checklist_rounded,
-                              color: _roseDark,
-                              size: 21,
-                            ),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Text(
-                                "Today's Checklist",
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: _textDark,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '$completedCount/${_checklist.length} done',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: _rosePrimary,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              color: _textMuted,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // 7. Daily Tip
+                    // 5. Daily Tip Card
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(15),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: _cardPastel,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: _borderPink.withValues(alpha: 0.75),
+                          color: _borderPink.withValues(alpha: 0.9),
                         ),
                       ),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(9),
+                            padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: _rosePrimary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(11),
+                              color: _rosePrimary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Icon(
-                              Icons.lightbulb_outline_rounded,
+                              Icons.lightbulb_outline,
                               color: _roseDark,
-                              size: 19,
+                              size: 20,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              _week != null
-                                  ? 'Week $_week tip: ${_dailyTip()}'
-                                  : _dailyTip(),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: _textDark,
-                                height: 1.35,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Daily Tip',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: _roseDark,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _dailyTip(),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: _textDark,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -974,7 +945,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 class DashboardStatCard extends StatelessWidget {
   final String title;
   final String value;
-  final String? hint;
+  final String hint;
   final IconData icon;
   final Color color;
 
@@ -982,7 +953,7 @@ class DashboardStatCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.value,
-    this.hint,
+    required this.hint,
     required this.icon,
     required this.color,
   });
@@ -992,63 +963,44 @@ class DashboardStatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFFFDE8EF),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFF2C6D6).withValues(alpha: 0.75),
+          color: const Color(0xFFF0C2D1).withValues(alpha: 0.9),
         ),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: color, size: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(icon, color: color, size: 20),
+              Text(
+                hint,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF9E3A60),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF8C6B78),
-                        ),
-                      ),
-                    ),
-                    if (hint != null)
-                      Text(
-                        hint!,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFD85C8A),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF3E2630),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF3E2630),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF8C6B78),
             ),
           ),
         ],
@@ -1072,45 +1024,42 @@ class _CompactTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: const Color(0xFFF2C6D6).withValues(alpha: 0.75),
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFDE8EF),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: const Color(0xFFF0C2D1).withValues(alpha: 0.9),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 20),
             ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: color, size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF3E2630),
-                  ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF3E2630),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
